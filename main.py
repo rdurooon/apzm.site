@@ -35,7 +35,6 @@ def _init_bootstrap_admin(app):
 
 def criar_app():
     app = Flask(__name__)
-    app.config['SECRET_KEY'] = ''
     app.config['SECRET_KEY'] = get_or_create_secret_key()
     app.config.update(
         MAX_CONTENT_LENGTH=50 * 1024 * 1024,

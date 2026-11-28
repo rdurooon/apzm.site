@@ -2,6 +2,7 @@
 <html lang="pt-br">
 
 <head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="csrf-token" content="{{ csrf_token() }}" />
@@ -9,9 +10,10 @@
     <link href="https://fonts.googleapis.com/css2?family=Roboto&display=swap" rel="stylesheet" />
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/icon.jpg') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/admin-partners.css') }}" />
 </head>
 
-<body>
+<body data-username="{{ session['username'] }}">
     <!-- ==================== SISTEMA DE NOTIFICAÇÕES TOAST ==================== -->
     <div id="toast-container" class="toast-container"></div>
 
@@ -32,46 +34,52 @@
                     <span>Cards</span>
                     <span class="arrow">&#9654;</span>
                 </div>
-                <ul class="submenu" id="maps-submenu">
-                    <li class="sidebar-subtitle">--- Geral ---</li>
-                    <li class="add-map-story">Adicionar</li>
-                    <li class="edit-map-story">Editar</li>
-                    <li id="linkar-map-story">Linkar</li>
-                    <li class="sidebar-subtitle">--- História ---</li>
-                    <li class="write-story">Escrever/Revisar</li>
-                </ul>
+                <div class="submenu-panel">
+                    <ul class="submenu" id="maps-submenu">
+                        <li class="sidebar-subtitle">--- Geral ---</li>
+                        <li class="add-map-story">Adicionar</li>
+                        <li class="edit-map-story">Editar</li>
+                        <li id="linkar-map-story">Linkar</li>
+                        <li class="sidebar-subtitle">--- História ---</li>
+                        <li class="write-story">Escrever/Revisar</li>
+                    </ul>
+                </div>
             </li>
             <li>
                 <div class="menu-item" id="news">
                     <span>Notícias</span>
                     <span class="arrow">&#9654;</span>
                 </div>
-                <ul class="submenu" id="news-submenu">
-                    <li class="add-news">Adicionar</li>
-                    <li class="edit-news">Editar</li>
-                </ul>
+                <div class="submenu-panel">
+                    <ul class="submenu" id="news-submenu">
+                        <li class="add-news">Adicionar</li>
+                        <li class="edit-news">Editar</li>
+                    </ul>
+                </div>
+            </li>
+            <li>
+                <div class="menu-item" id="partners">
+                    <span>Parceiros</span>
+                    <span class="arrow">&#9654;</span>
+                </div>
+                <div class="submenu-panel">
+                    <ul class="submenu" id="partners-submenu">
+                        <li class="add-partner">Criar</li>
+                        <li class="edit-partner">Editar</li>
+                    </ul>
+                </div>
             </li>
             <li>
                 <div class="menu-item" id="users">
                     <span>Usuários</span>
                     <span class="arrow">&#9654;</span>
                 </div>
-                <ul class="submenu" id="users-submenu">
-                    <li id="gerenciar-usuarios">Gerenciar</li>
-                </ul>
-            </li>
-            {# <li>
-                <div class="menu-item" id="partners">
-                    <span>Parceiros</span>
-                    <span class="arrow">&#9654;</span>
+                <div class="submenu-panel">
+                    <ul class="submenu" id="users-submenu">
+                        <li id="gerenciar-usuarios">Gerenciar</li>
+                    </ul>
                 </div>
-                <ul class="submenu" id="partners-submenu">
-                    <li class="add-partner">Adicionar</li>
-                    <li class="remove-partner">Remover</li>
-                    <li class="edit-partner">Editar</li>
-                    <li class="reorder-partner">Reorganizar</li>
-                </ul>
-            </li> #}
+            </li>
             <!-- Botão Voltar para Home -->
             <div class="sidebar-footer">
                 <a href="{{ url_for('home.home') }}" class="back-home-btn">Voltar para página principal</a>
@@ -92,13 +100,10 @@
             <div class="linkar-cards-grid" id="linkarContainer"></div>
         </div>
     </div>
-
-    <script>
-        const loggedInUser = "{{ session['username'] }}";
-    </script>
+    {% include "admin_partners.html" %}
     <script src="{{ url_for('static', filename='js/text_formatter.js') }}"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}"></script>
-    <script src="{{ url_for('static', filename='js/admin.js') }}"></script>
+    <script src="{{ url_for('static', filename='js/admin.js') }}" type="module"></script>
 </body>
 
 </html>

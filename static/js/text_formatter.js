@@ -76,13 +76,7 @@ function createFormattingToolbar(textareaSelector) {
     button.innerHTML = btn.html;
     button.title = btn.title;
     button.className = "fmt-btn";
-    
-    button.addEventListener("mouseover", () => {
-      button.style.backgroundColor = "#2980b9";
-    });
-    button.addEventListener("mouseout", () => {
-      button.style.backgroundColor = "#3498db";
-    });
+
     button.addEventListener("click", (e) => {
       e.preventDefault();
       insertFormattingSymbols(textarea, btn.symbol);

@@ -1,7 +1,10 @@
+{% from "credential_tooltip.html" import credential_tooltip %}
+{% from "partner_icons.html" import partner_icon %}
 <!DOCTYPE html>
 <html lang="pt-br">
 
 <head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}" />
     <!-- Metadados básicos -->
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
@@ -31,18 +34,25 @@
     <link href="https://fonts.googleapis.com/css2?family=Nosifer&display=swap" rel="stylesheet" />
     
     <!-- Estilos -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}" />
     <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/credential-tooltips.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/content.css') }}" />
     
     <!-- Scripts -->
     <script src="{{ url_for('static', filename='js/text_formatter.js') }}"></script>
     <script src="{{ url_for('static', filename='js/csrf.js') }}" defer></script>
-    <script src="{{ url_for('static', filename='js/home.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/home.js') }}" type="module"></script>
 </head>
 
 <body>
     <!-- Dados globais para o JavaScript -->
     <script>
-        const slideImages = JSON.parse('{{ slide_images | tojson | safe }}');
+        try {
+            if (localStorage.getItem("dark-mode") === "enabled") document.body.classList.add("dark-mode");
+        } catch {
+            // O tema continua disponível quando o navegador bloqueia o armazenamento.
+        }
         window.__INITIAL_USER__ = {
             username: "{{ username | escape }}",
             password_masked: "{{ password_masked | escape }}",
@@ -118,7 +128,7 @@
     <!-- ==================== HERO SECTION ==================== -->
     <section class="hero">
         <!-- Slideshow de fundos -->
-        <div class="background-slideshow" id="background-slideshow"></div>
+        <div class="background-slideshow" id="background-slideshow" data-images='{{ slide_images | tojson }}'></div>
         
         <!-- Logo principal -->
         <img 
@@ -146,7 +156,9 @@
             {% for card in cards %}
                 <div 
                     class="card" 
-                    data-title="{{ card.title | e }}" 
+                    data-file="{{ card.file }}"
+                    data-title-image="{{ card.title_image or '' }}"
+                    data-title="{{ card.title | e }}"
                     data-description="{{ card.description | e }}"
                     data-visible="{{ 'true' if card.get('visible', True) else 'false' }}"
                 >
@@ -269,33 +281,26 @@
             <div class="account-content">
                 <!-- Campo: Usuário -->
                 <label>Usuário</label>
-                <div class="account-input-wrapper">
+                <div class="account-input-wrapper credential-field">
                     <input 
                         type="text" 
-                        id="account-username-popup" 
+                        id="account-username-popup" aria-describedby="account-username-popup-tooltip"
                         class="account-input" 
                         value="{{ username or '' }}"
-                        data-username="{{ username or '' }}" 
                         readonly 
                     />
-                    <div id="account-username-tooltip-popup" class="tooltip">
-                        <p id="rule-username-length-popup">• Nome deve ter entre 5 e 20 caracteres</p>
-                        <p id="rule-username-special-popup">• Não pode conter caracteres especiais ($, #, @, etc.)</p>
-                        <p id="rule-username-first-upper-popup">• Primeira letra deve ser maiúscula</p>
-                        <p id="rule-username-no-number-start-popup">• Não pode começar com número</p>
-                        <p id="rule-username-badwords-popup">• Não pode conter palavras ofensivas</p>
-                    </div>
+                    {{ credential_tooltip("username", "account-username-popup") }}
                 </div>
 
                 <!-- Campo: Confirmar Senha (oculto por padrão) -->
                 <label id="account-password-label" style="display: none;">Confirmar Senha</label>
-                <input 
-                    type="password" 
-                    id="account-password" 
+                <input
+                    type="password"
+                    id="account-password"
                     class="account-input"
                     placeholder="Confirme sua senha"
                     style="display: none;"
-                    readonly 
+                    readonly
                 />
             </div>
 
@@ -333,17 +338,19 @@
             <!-- ========== FORMULÁRIO DE LOGIN ========== -->
             <div class="auth-content" id="login-popup">
                 <h2 class="auth-title">ENTRAR</h2>
-                <input 
-                    type="email" 
-                    name="email" 
-                    autocomplete="email" 
-                    placeholder="Email: exemplo@email.com"
-                    class="auth-input" 
-                />
-                <div class="password-wrapper">
+                <div class="input-wrapper credential-field">
+                    <input
+                        type="email" id="login-email"
+                        name="email"
+                        autocomplete="email"
+                        placeholder="Email: exemplo@email.com"
+                        class="auth-input"
+                    />
+                </div>
+                <div class="password-wrapper credential-field">
                     <input 
                         type="password" 
-                        name="password" 
+                        name="password" id="login-password"
                         autocomplete="current-password" 
                         placeholder="Senha: ********"
                         class="auth-input password-field" 
@@ -374,45 +381,37 @@
                 <h2 class="auth-title">CADASTRO</h2>
 
                 <!-- Campo: Usuário -->
-                <div class="input-wrapper">
+                <div class="input-wrapper credential-field">
                     <input 
                         type="text" 
-                        id="username" 
+                        id="username" aria-describedby="username-tooltip"
                         placeholder="Nome de usuário: JucelinoPexeira"
                         class="auth-input" 
                     />
-                    <div class="username-tooltip" id="username-tooltip">
-                        <p id="rule-username-length">• Nome deve ter entre 5 e 20 caracteres</p>
-                        <p id="rule-username-special">• Não pode conter caracteres especiais ($, #, @, etc.)</p>
-                        <p id="rule-username-first-upper">• Primeira letra deve ser maiúscula</p>
-                        <p id="rule-username-no-number-start">• Não pode começar com número</p>
-                        <p id="rule-username-badwords">• Não pode conter palavras ofensivas</p>
-                    </div>
+                    {{ credential_tooltip("username", "username") }}
                 </div>
 
                 <!-- Campo: Email -->
-                <div class="input-wrapper">
+                <div class="input-wrapper credential-field">
                     <input 
                         type="email" 
                         name="email" 
                         autocomplete="email" 
-                        id="email"
+                        id="email" aria-describedby="email-tooltip"
                         placeholder="Email: exemplo@email.com" 
                         class="auth-input" 
                     />
-                    <div class="email-tooltip" id="email-tooltip">
-                        <p id="rule-email-format">• Email deve ser válido (ex: usuario@dominio.com)</p>
-                    </div>
+                    {{ credential_tooltip("email", "email") }}
                 </div>
 
                 <!-- Campo: Senha -->
-                <div class="input-wrapper">
+                <div class="input-wrapper credential-field">
                     <div class="password-wrapper">
                         <input 
                             type="password" 
                             name="password" 
                             autocomplete="new-password" 
-                            id="password"
+                            id="password" aria-describedby="password-tooltip"
                             placeholder="Senha: ********" 
                             class="auth-input password-field" 
                         />
@@ -427,13 +426,7 @@
                             </svg>
                         </button>
                     </div>
-                    <div class="password-tooltip" id="password-tooltip">
-                        <p id="rule-password-length">• Mínimo de 8 caracteres</p>
-                        <p id="rule-password-upper">• Deve conter pelo menos uma letra maiúscula</p>
-                        <p id="rule-password-lower">• Deve conter pelo menos uma letra minúscula</p>
-                        <p id="rule-password-number">• Deve conter pelo menos um número</p>
-                        <p id="rule-password-special">• Deve conter pelo menos um caractere especial (!@#$%^&*)</p>
-                    </div>
+                    {{ credential_tooltip("password", "password") }}
                 </div>
 
                 <!-- Checkbox de confirmação -->
@@ -455,11 +448,11 @@
         <div id="forgot-password-popup" class="auth-popup">
             <span id="close-forgot-password" class="popup-close">&times;</span>
             <h2 class="auth-title">Recuperar Senha</h2>
-            <input 
-                type="email" 
-                id="forgot-password-email" 
-                class="auth-input" 
-                placeholder="Digite seu e-mail" 
+            <input
+                type="email"
+                id="forgot-password-email"
+                class="auth-input"
+                placeholder="Digite seu e-mail"
             />
             <button id="forgot-password-btn" class="auth-btn">Enviar Link de Recuperação</button>
             <div id="forgot-password-loading" class="loading-overlay" style="display: none">
@@ -482,16 +475,16 @@
                     data-site="{{ parceiro.site }}" 
                     data-instagram="{{ parceiro.instagram }}"
                     data-twitter="{{ parceiro.twitter }}" 
-                    data-email="{{ parceiro.email }}" 
                     data-file="{{ parceiro.file }}"
+                    data-logo-url="{{ parceiro.logo_url }}"
                     data-discord="{{ parceiro.discord }}"
                 >
                     <div 
                         class="parceiro-bg"
-                        style="background-image: url('{{ url_for('static', filename='images/parceiros/background/' ~ parceiro.file ~ '.jpg') }}');"
+                        style="background-image: url('{{ parceiro.background_url }}');"
                     >
                         <img 
-                            src="{{ url_for('static', filename='images/parceiros/logo/' ~ parceiro.file ~ '.png') }}"
+                            src="{{ parceiro.logo_url }}"
                             alt="{{ parceiro.nome }}" 
                             class="parceiro-logo"
                         />
@@ -526,33 +519,25 @@
                 <div class="partner-links">
                     <!-- Site -->
                     <a href="#" id="partner-site" target="_blank" class="partner-link" title="Visitar site">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-globe" viewBox="0 0 16 16">
-                            <path d="M0 8a8 8 0 1 1 16 0A8 8 0 0 1 0 8m7.5-6.923c-.67.204-1.335.82-1.887 1.855A8 8 0 0 0 5.145 4H7.5zM4.09 4a9.3 9.3 0 0 1 .64-1.539 7 7 0 0 1 .597-.933A7.03 7.03 0 0 0 2.255 4zm-.582 3.5c.03-.877.138-1.718.312-2.5H1.674a7 7 0 0 0-.656 2.5zM4.847 5a12.5 12.5 0 0 0-.338 2.5H7.5V5zM8.5 5v2.5h2.99a12.5 12.5 0 0 0-.337-2.5zM4.51 8.5a12.5 12.5 0 0 0 .337 2.5H7.5V8.5zm3.99 0V11h2.653c.187-.765.306-1.608.338-2.5zM5.145 12q.208.58.468 1.068c.552 1.035 1.218 1.65 1.887 1.855V12zm.182 2.472a7 7 0 0 1-.597-.933A9.3 9.3 0 0 1 4.09 12H2.255a7 7 0 0 0 3.072 2.472M3.82 11a13.7 13.7 0 0 1-.312-2.5h-2.49c.062.89.291 1.733.656 2.5zm6.853 3.472A7 7 0 0 0 13.745 12H11.91a9.3 9.3 0 0 1-.64 1.539 7 7 0 0 1-.597.933M8.5 12v2.923c.67-.204 1.335-.82 1.887-1.855q.26-.487.468-1.068zm3.68-1h2.146c.365-.767.594-1.61.656-2.5h-2.49a13.7 13.7 0 0 1-.312 2.5m2.802-3.5a7 7 0 0 0-.656-2.5H12.18c.174.782.282 1.623.312 2.5zM11.27 2.461c.247.464.462.98.64 1.539h1.835a7 7 0 0 0-3.072-2.472c.218.284.418.598.597.933M10.855 4a8 8 0 0 0-.468-1.068C9.835 1.897 9.17 1.282 8.5 1.077V4z"/>
-                        </svg>
+                        {{ partner_icon("site") }}
                         Site
                     </a>
 
                     <!-- Instagram -->
                     <a href="#" id="partner-instagram" target="_blank" class="partner-link" title="Seguir no Instagram">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-instagram" viewBox="0 0 16 16">
-                            <path d="M8 0C5.829 0 5.556.01 4.703.048 3.85.088 3.269.222 2.76.42a3.9 3.9 0 0 0-1.417.923A3.9 3.9 0 0 0 .42 2.76C.222 3.268.087 3.85.048 4.7.01 5.555 0 5.827 0 8.001c0 2.172.01 2.444.048 3.297.04.852.174 1.433.372 1.942.205.526.478.972.923 1.417.444.445.89.719 1.416.923.51.198 1.09.333 1.942.372C5.555 15.99 5.827 16 8 16s2.444-.01 3.298-.048c.851-.04 1.434-.174 1.943-.372a3.9 3.9 0 0 0 1.416-.923c.445-.445.718-.891.923-1.417.197-.509.332-1.09.372-1.942C15.99 10.445 16 10.173 16 8s-.01-2.445-.048-3.299c-.04-.851-.175-1.433-.372-1.941a3.9 3.9 0 0 0-.923-1.417A3.9 3.9 0 0 0 13.24.42c-.51-.198-1.092-.333-1.943-.372C10.443.01 10.172 0 7.998 0zm-.717 1.442h.718c2.136 0 2.389.007 3.232.046.78.035 1.204.166 1.486.275.373.145.64.319.92.599s.453.546.598.92c.11.281.24.705.275 1.485.039.843.047 1.096.047 3.231s-.008 2.389-.047 3.232c-.035.78-.166 1.203-.275 1.485a2.5 2.5 0 0 1-.599.919c-.28.28-.546.453-.92.598-.28.11-.704.24-1.485.276-.843.038-1.096.047-3.232.047s-2.39-.009-3.233-.047c-.78-.036-1.203-.166-1.485-.276a2.5 2.5 0 0 1-.92-.598 2.5 2.5 0 0 1-.6-.92c-.109-.281-.24-.705-.275-1.485-.038-.843-.046-1.096-.046-3.233s.008-2.388.046-3.231c.036-.78.166-1.204.276-1.486.145-.373.319-.64.599-.92s.546-.453.92-.598c.282-.11.705-.24 1.485-.276.738-.034 1.024-.044 2.515-.045zm4.988 1.328a.96.96 0 1 0 0 1.92.96.96 0 0 0 0-1.92m-4.27 1.122a4.109 4.109 0 1 0 0 8.217 4.109 4.109 0 0 0 0-8.217m0 1.441a2.667 2.667 0 1 1 0 5.334 2.667 2.667 0 0 1 0-5.334"/>
-                        </svg>
+                        {{ partner_icon("instagram") }}
                         Instagram
                     </a>
 
                     <!-- Twitter/X -->
                     <a href="#" id="partner-twitter" target="_blank" class="partner-link" title="Seguir no Twitter">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-twitter-x" viewBox="0 0 16 16">
-                            <path d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75Zm-.86 13.028h1.36L4.323 2.145H2.865z"/>
-                        </svg>
+                        {{ partner_icon("twitter") }}
                         Twitter
                     </a>
 
                     <!-- Discord -->
                     <a href="#" id="partner-discord" target="_blank" class="partner-link" title="Entrar no Discord">
-                        <svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" fill="currentColor" class="bi bi-discord" viewBox="0 0 16 16">
-                            <path d="M13.545 2.907a13.2 13.2 0 0 0-3.257-1.011.05.05 0 0 0-.052.025c-.141.25-.297.577-.406.833a12.2 12.2 0 0 0-3.658 0 8 8 0 0 0-.412-.833.05.05 0 0 0-.052-.025c-1.125.194-2.22.534-3.257 1.011a.04.04 0 0 0-.021.018C.356 6.024-.213 9.047.066 12.032q.003.022.021.037a13.3 13.3 0 0 0 3.995 2.02.05.05 0 0 0 .056-.019q.463-.63.818-1.329a.05.05 0 0 0-.01-.059l-.018-.011a9 9 0 0 1-1.248-.595.05.05 0 0 1-.02-.066l.015-.019q.127-.095.248-.195a.05.05 0 0 1 .051-.007c2.619 1.196 5.454 1.196 8.041 0a.05.05 0 0 1 .053.007q.121.1.248.195a.05.05 0 0 1-.004.085 8 8 0 0 1-1.249.594.05.05 0 0 0-.03.03.05.05 0 0 0 .003.041c.24.465.515.909.817 1.329a.05.05 0 0 0 .056.019 13.2 13.2 0 0 0 4.001-2.02.05.05 0 0 0 .021-.037c.334-3.451-.559-6.449-2.366-9.106a.03.03 0 0 0-.02-.019m-8.198 7.307c-.789 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.45.73 1.438 1.613 0 .888-.637 1.612-1.438 1.612m5.316 0c-.788 0-1.438-.724-1.438-1.612s.637-1.613 1.438-1.613c.807 0 1.451.73 1.438 1.613 0 .888-.631 1.612-1.438 1.612"/>
-                        </svg>
+                        {{ partner_icon("discord") }}
                         Discord
                     </a>
                 </div>
@@ -576,11 +561,6 @@
                 <path d="M12.6.75h2.454l-5.36 6.142L16 15.25h-4.937l-3.867-5.07-4.425 5.07H.316l5.733-6.57L0 .75h5.063l3.495 4.633L12.601.75Zm-.86 13.028h1.36L4.323 2.145H2.865z"/>
             </svg>
         </a>
-        <a href="https://wattpad.com/user/AmapaZombies" target="_blank" title="Wattpad">
-            <svg xmlns="http://www.w3.org/2000/svg" width="35" height="35" viewBox="0 0 100 100" class="wattpad-svg">
-                <path d="M96.454,21.887c-0.326-1.901-1.942-3.377-3.735-3.933c-8.423-3.022-22.049,12.647-27.215,19.882 c3.649-21.719-8.753-26.885-19.497-18.889c-6.885,5.298-14.343,15.972-18.641,23.446c0.641-6.504,1.855-16.442-2.307-21.282 c-4.057-4.716-13.576-4.665-17.683,3.282C1.308,36.01,0.047,78.234,18.339,84.241c16.519,3.282,18.935-16.184,28.7-32.151 c-1.954,24.722,14.479,28.713,22.589,19.653c4.131-4.061,6.99-14.141,16.302-29.334C93.548,29.986,97.64,26.844,96.454,21.887z"/>
-            </svg>
-        </a>
         <a href="https://mail.google.com/mail/u/0/?fs=1&to=contato%40amapazombies.com.br&tf=cm" title="Email" target="_blank" rel="noopener noreferrer">
             <svg xmlns="http://www.w3.org/2000/svg" width="35" height="35" fill="currentColor" viewBox="0 0 16 16">
                 <path d="M0 4a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V4zm2-1a1 1 0 0 0-1 1v.217l7 4.2 7-4.2V4a1 1 0 0 0-1-1H2zm13 2.383-4.708 2.825L15 11.105V5.383zm-.034 6.876-5.64-3.373L8 9.999l-1.326-.795-5.64 3.373A1 1 0 0 0 2 13h12a1 1 0 0 0 .966-.741zM1 11.105l4.708-2.897L1 5.383v5.722z"/>
@@ -595,7 +575,7 @@
     </footer>
 
     <!-- ==================== POPUP FAQ ==================== -->
-    <div id="faq-popup" class="faq-popup">
+    <div id="faq-popup" class="popup-overlay faq-popup">
         <div class="faq-content">
             <span id="close-faq" class="close">&times;</span>
             <h2>FAQ - Perguntas Frequentes</h2>

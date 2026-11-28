@@ -1,0 +1,64 @@
+:root {
+  --ui-duration: 300ms;
+  --ui-ease: ease;
+  --ui-motion: var(--ui-duration) var(--ui-ease);
+  --ui-hover-scale: 1.05;
+}
+
+:where(a, button, input, select, textarea) {
+  transition: background-color var(--ui-motion), color var(--ui-motion),
+    border-color var(--ui-motion), box-shadow var(--ui-motion),
+    opacity var(--ui-motion), filter var(--ui-motion), scale var(--ui-motion);
+}
+
+.ui-action {
+  transition: background-color var(--ui-motion), color var(--ui-motion),
+    border-color var(--ui-motion), filter var(--ui-motion), scale var(--ui-motion);
+}
+
+.ui-overlay {
+  opacity: 1;
+  transition: opacity var(--ui-motion);
+}
+
+.ui-overlay.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.toast {
+  transform: translateX(24px);
+  opacity: 0;
+  transition: opacity var(--ui-motion), transform var(--ui-motion),
+    background-color var(--ui-motion), border-color var(--ui-motion);
+}
+
+.toast.show {
+  transform: none;
+  opacity: 1;
+}
+
+@starting-style {
+  .ui-overlay { opacity: 0; }
+}
+
+@media (hover: hover) {
+  .ui-action:enabled:hover {
+    filter: brightness(.93);
+    scale: var(--ui-hover-scale);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --ui-duration: 0.01ms;
+    --ui-hover-scale: 1;
+    scroll-behavior: auto;
+  }
+
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

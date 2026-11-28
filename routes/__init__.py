@@ -1,5 +1,7 @@
 from .home import home_bp
 from .admin import admin_bp
+from . import admin_news  # Registers news routes on the admin blueprint.
+from . import admin_partners
 from .register import register_bp
 from .auth import auth_bp
 from .email import email_bp

@@ -1,18 +1,12 @@
-import os
-from cryptography.fernet import Fernet
+from pathlib import Path
 
-KEY_FILE = os.path.join("data", "fernet.key")
+from cryptography.fernet import Fernet
+from tools.secret_key import read_or_create_key_file
+
+KEY_FILE = Path(__file__).resolve().parents[1] / "data" / "fernet.key"
 
 def load_or_create_key():
-    if not os.path.exists(KEY_FILE):
-        key = Fernet.generate_key()
-        with open(KEY_FILE, "wb") as f:
-            f.write(key)
-        print("✅ Nova chave Fernet criada em", KEY_FILE)
-    else:
-        with open(KEY_FILE, "rb") as f:
-            key = f.read()
-    return key
+    return read_or_create_key_file(KEY_FILE, Fernet.generate_key)
 
 # 🔑 Inicializa cipher global
 key = load_or_create_key()

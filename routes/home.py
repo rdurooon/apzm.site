@@ -3,7 +3,7 @@ import re
 import unicodedata
 from flask import (
     Blueprint, render_template, session, redirect, url_for,
-    request, jsonify, send_file
+    request, jsonify, send_file, abort, current_app
 )
 from tools.db import (
     get_user_by_username,
@@ -25,6 +25,7 @@ from tools.db import (
     get_story_pdf as db_get_story_pdf,
 )
 from tools.decorators import admin_required
+from tools.partner_images import PARTNER_IMAGE_FIELDS, is_partner_image, partner_image_urls
 from tools.text_formatter import format_text_to_html
 
 home_bp = Blueprint("home", __name__)
@@ -67,9 +68,9 @@ def get_visible_cards():
             visible_cards.append({
                 "file": card_file,
                 "image_version": os.stat(image_path).st_mtime_ns,
+                "title_image": resolve_card_title_image(card_file, versioned=True),
                 "title": card.get("title", "Sem título"),
                 "description": card.get("description", ""),
-                "description_formatted": format_text_to_html(card.get("description", "")),
                 "visible": True,
                 "is_new": bool(card.get("is_new", False)),
             })
@@ -139,7 +140,7 @@ def resolve_story_hero_image(card_file: str, stored_hero_image: str | None):
     return None
 
 
-def resolve_card_title_image(card_file: str):
+def resolve_card_title_image(card_file: str, *, versioned=False):
     """Resolve the title image (used as the card/story title graphic) from the titles folder.
 
     This must not be mixed with the story cover/background which lives in `covers/`.
@@ -147,8 +148,14 @@ def resolve_card_title_image(card_file: str):
     base_name = os.path.splitext(card_file)[0]
     for ext in ('png', 'jpg', 'jpeg', 'webp'):
         candidate = os.path.join(STATIC_DIR, 'titles', f'{base_name}.{ext}')
-        if os.path.exists(candidate):
-            return url_for('static', filename=f'images/titles/{base_name}.{ext}')
+        try:
+            image_version = os.stat(candidate).st_mtime_ns
+        except FileNotFoundError:
+            continue
+        filename = f'images/titles/{base_name}.{ext}'
+        if versioned:
+            return url_for('static', filename=filename, v=image_version)
+        return url_for('static', filename=filename)
     return None
 
 
@@ -179,20 +186,26 @@ def parse_story_body(raw_text: str):
 
 
 def load_parceiros():
-    parceiros = db_get_partners() or []
     return [
         {
-            "nome": p.get("nome", "Sem nome"),
-            "file": p.get("file", ""),
-            "descricao": p.get("descricao", ""),
-            "site": p.get("site", ""),
-            "instagram": p.get("instagram", ""),
-            "twitter": p.get("twitter", ""),
-            "discord": p.get("discord", ""),
-            "email": p.get("email", ""),
+            "file": partner["file"],
+            "nome": partner["nome"] or "Sem nome",
+            **{field: partner[field] or "" for field in ("descricao", "site", "instagram", "twitter", "discord")},
+            **partner_image_urls(partner),
         }
-        for p in parceiros
+        for partner in db_get_partners()
     ]
+
+
+@home_bp.get("/parceiros/imagens/<filename>")
+def partner_image(filename):
+    if not is_partner_image(filename):
+        abort(404)
+    for folder in PARTNER_IMAGE_FIELDS.values():
+        static_path = f"images/parceiros/{folder}/{filename}"
+        if os.path.isfile(os.path.join(current_app.static_folder, static_path)):
+            return redirect(url_for("static", filename=static_path), code=301)
+    abort(404)
 
 
 # ==================== CACHE CONTROL ====================
@@ -211,6 +224,11 @@ def sitemap():
     return render_template("sitemap.xml"), 200, {"Content-Type": "application/xml"}
 
 
+@home_bp.get("/robots.txt")
+def robots():
+    return current_app.send_static_file("robots.txt")
+
+
 @home_bp.route("/")
 def home():
     seo = {
@@ -224,7 +242,7 @@ def home():
     increment_site_visits()
 
     if not get_site_status():
-        return render_template("off.html", seo=seo)
+        return render_template("off.html", seo=seo), 503
 
     visible_cards = get_visible_cards()
     user = get_user_from_session()
@@ -263,6 +281,9 @@ def session_denied():
 
 @home_bp.route("/historia/<slug>")
 def historia(slug):
+    if not get_site_status():
+        return render_template("off.html", seo={"title": "Amapá Zombies | Manutenção"}), 503
+
     story = get_story_by_slug(slug, public_view=True)
     if not story:
         seo = {
@@ -321,15 +342,16 @@ def historia(slug):
 
 @home_bp.route("/historia/<slug>/baixar")
 def download_story_pdf(slug):
+    if not get_site_status():
+        abort(503)
+
     story = get_story_by_slug(slug, public_view=True)
     if not story:
-        return redirect(url_for("home.session_denied"))
+        abort(404)
     pdf = db_get_story_pdf(story["card_file"])
-    if not pdf:
-        return redirect(url_for("home.session_denied"))
-    pdf_path = story_pdf_path(pdf["stored_filename"])
+    pdf_path = story_pdf_path(pdf["stored_filename"]) if pdf else None
     if not pdf_path or not os.path.isfile(pdf_path):
-        return redirect(url_for("home.session_denied"))
+        abort(404)
     return send_file(
         pdf_path,
         mimetype="application/pdf",
@@ -455,7 +477,9 @@ def serve_data(filename):
     if filename == "site_status.json":
         return jsonify({"online": get_site_status()})
     if filename == "links.json":
-        links = get_card_links()
+        if not get_site_status():
+            return jsonify({"error": "Site em manutenção."}), 503
+        links = get_card_links(public_only=True)
         story_slugs = get_story_slugs()
         for card_file, slug in story_slugs.items():
             if card_file not in links:

@@ -1,0 +1,47 @@
+{% from "partner_icons.html" import partner_icon %}
+<template id="admin-partner-form">
+    <form class="partner-editor" enctype="multipart/form-data">
+        <h2 id="partner-editor-title"></h2>
+        <button class="partner-editor-close" type="button" aria-label="Fechar" hidden>×</button>
+        <div class="partner-editor-media">
+            <label class="partner-editor-upload partner-editor-background">
+                <input type="file" name="background" accept="image/jpeg,image/png,image/webp" aria-label="Fundo do card">
+                <img class="partner-editor-image partner-editor-image-background" alt="" hidden>
+                <span class="partner-editor-upload-label"><span aria-hidden="true">+</span>Inserir fundo do card</span>
+            </label>
+            <label class="partner-editor-upload partner-editor-logo">
+                <input type="file" name="logo" accept="image/jpeg,image/png,image/webp" aria-label="Logo do parceiro">
+                <img class="partner-editor-image partner-editor-image-logo" alt="" hidden>
+                <span class="partner-editor-upload-label"><span aria-hidden="true">+</span>Inserir logo</span>
+            </label>
+        </div>
+        <label class="partner-editor-field partner-editor-name">
+            <span>Nome do parceiro</span>
+            <input name="nome" type="text" maxlength="120" placeholder="Nome do parceiro" required>
+        </label>
+        <label class="partner-editor-field partner-editor-description">
+            <span>Descrição</span>
+            <textarea name="descricao" maxlength="5000" rows="4" placeholder="Descrição do parceiro" required></textarea>
+        </label>
+        <fieldset class="partner-editor-links">
+            <legend>Redes sociais <span>(opcionais)</span></legend>
+            {% for name, label, url in [
+                ("instagram", "Instagram", "https://instagram.com/"),
+                ("twitter", "Twitter/X", "https://x.com/"),
+                ("discord", "Discord", "https://discord.gg/"),
+                ("site", "Site", "https://"),
+            ] %}
+                <label class="partner-editor-link" title="{{ label }}">
+                    {{ partner_icon(name) }}
+                    <input name="{{ name }}" type="url" maxlength="2048" aria-label="{{ label }}" placeholder="{{ url }}">
+                </label>
+            {% endfor %}
+        </fieldset>
+        <p class="partner-editor-error" role="alert" hidden></p>
+        <div class="partner-editor-actions">
+            <button class="partner-editor-save" type="submit">Salvar</button>
+            <button class="partner-editor-delete" type="button" hidden>Deletar</button>
+            <button class="partner-editor-cancel" type="button">Cancelar</button>
+        </div>
+    </form>
+</template>

@@ -2,6 +2,7 @@
 <html lang="pt-br">
 
 <head>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/motion.css') }}" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
     <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/icon.jpg') }}" />
@@ -15,7 +16,9 @@
     <meta property="og:image" content="{{ seo.image }}" />
     <meta property="og:type" content="article" />
 
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/home.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/reading.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/content.css') }}" />
 </head>
 
 <body class="historia-page-body">
@@ -98,109 +101,7 @@
         {% endif %}
     </main>
 
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        const chaptersToggle = document.getElementById('historia-chapters-toggle');
-        const modal = document.getElementById('historia-chapters-modal');
-        const closeBtn = document.getElementById('historia-chapters-close');
-        const modalLinks = Array.from(document.querySelectorAll('.historia-chapters-list a'));
-        const chapters = Array.from(document.querySelectorAll('.historia-chapter'));
-
-        function openModal() {
-          if (!modal) return;
-          modal.classList.add('is-open');
-          modal.setAttribute('aria-hidden', 'false');
-          document.body.classList.add('no-scroll');
-        }
-
-        function closeModal() {
-          if (!modal) return;
-          modal.classList.remove('is-open');
-          modal.setAttribute('aria-hidden', 'true');
-          document.body.classList.remove('no-scroll');
-        }
-
-        if (chaptersToggle && modal) {
-          chaptersToggle.addEventListener('click', openModal);
-        }
-
-        if (closeBtn) {
-          closeBtn.addEventListener('click', closeModal);
-        }
-
-        if (modal) {
-          modal.addEventListener('click', function (event) {
-            if (event.target === modal) {
-              closeModal();
-            }
-          });
-        }
-
-        const summaryLinks = Array.from(document.querySelectorAll('.historia-summary a'));
-
-        function scrollToChapter(target) {
-          const rect = target.getBoundingClientRect();
-          const scrollTop = window.pageYOffset + rect.top - Math.max(window.innerHeight * 0.25, 90);
-          window.scrollTo({ top: scrollTop, behavior: 'smooth' });
-        }
-
-        modalLinks.forEach((link) => {
-          link.addEventListener('click', function (event) {
-            const targetId = this.getAttribute('href');
-            if (!targetId) return;
-            const target = document.querySelector(targetId);
-            if (target) {
-              event.preventDefault();
-              scrollToChapter(target);
-              closeModal();
-            }
-          });
-        });
-
-        summaryLinks.forEach((link) => {
-          link.addEventListener('click', function (event) {
-            const targetId = this.getAttribute('href');
-            if (!targetId) return;
-            const target = document.querySelector(targetId);
-            if (target) {
-              event.preventDefault();
-              scrollToChapter(target);
-            }
-          });
-        });
-
-        function updateActiveLink() {
-          const activationPoint = window.innerHeight * 0.35;
-          let activeId = chapters[0]?.id;
-
-          for (const chapter of chapters) {
-            const rect = chapter.getBoundingClientRect();
-            if (rect.top <= activationPoint && rect.bottom > activationPoint) {
-              activeId = chapter.id;
-              break;
-            }
-          }
-
-          summaryLinks.forEach((link) => {
-            link.classList.toggle('active', link.getAttribute('href') === `#${activeId}`);
-          });
-        }
-
-        window.addEventListener('scroll', updateActiveLink);
-        window.addEventListener('resize', updateActiveLink);
-        updateActiveLink();
-
-        document.addEventListener('keydown', function (event) {
-          if (event.key === 'Escape') {
-            closeModal();
-          }
-        });
-
-        if (!chapters.length) {
-          return;
-        }
-      });
-    </script>
+    <script src="{{ url_for('static', filename='js/story.js') }}" type="module"></script>
 </body>
 
 </html>

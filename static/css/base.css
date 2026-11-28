@@ -1,0 +1,22 @@
+/* ==================== 1. RESET & ESTILOS BASE ==================== */
+html {
+  scroll-behavior: smooth;
+}
+
+body,
+h1,
+h2,
+p {
+  margin: 0;
+  padding: 0;
+  font-family: Arial, sans-serif;
+}
+
+body {
+  background: #ffffff; /* fundo branco para o resto da página */
+}
+
+body.no-scroll {
+  overflow: hidden;
+  touch-action: none; /* para impedir scroll em dispositivos móveis */
+}

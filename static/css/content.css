@@ -1,0 +1,65 @@
+/* ==================== 31. SCROLLBAR CUSTOMIZADO ==================== */
+
+/* Scrollbar do webkit (Chrome, Safari, Edge) */
+::-webkit-scrollbar {
+  width: 12px; /* largura do scrollbar */
+}
+
+::-webkit-scrollbar-track {
+  background: transparent; /* fundo transparente */
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: #d3d3d3; /* cinza claro */
+  border-radius: 10px; /* bordas arredondadas (cápsula) */
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  transition: background-color var(--ui-motion);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: #999999; /* cinza mais escuro no hover */
+  border-radius: 10px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Firefox */
+* {
+  scrollbar-color: #d3d3d3 transparent;
+  scrollbar-width: thin;
+}
+
+/* Scrollbar do Firefox no hover (simulado) */
+*:hover {
+  scrollbar-color: #999999 transparent;
+}
+
+/* Dark mode - scrollbar cinzento mais suave */
+body.dark-mode ::-webkit-scrollbar-thumb {
+  background-color: #555555; /* cinza escuro para dark mode */
+}
+
+body.dark-mode ::-webkit-scrollbar-thumb:hover {
+  background-color: #888888; /* cinza mais claro no hover em dark mode */
+}
+
+body.dark-mode {
+  scrollbar-color: #555555 transparent;
+}
+
+body.dark-mode:hover {
+  scrollbar-color: #888888 transparent;
+}
+
+/* ==================== FORMATAÇÃO DE TEXTO ==================== */
+
+.text-censored {
+  background-color: #000;
+  color: #000;
+  padding: 2px 4px;
+  border-radius: 2px;
+  user-select: none;
+  cursor: default;
+  font-weight: inherit;
+}

@@ -1,26 +1,3 @@
-/* ==================== 1. RESET & ESTILOS BASE ==================== */
-html {
-  scroll-behavior: smooth;
-}
-
-body,
-h1,
-h2,
-p {
-  margin: 0;
-  padding: 0;
-  font-family: Arial, sans-serif;
-}
-
-body {
-  background: #ffffff; /* fundo branco para o resto da página */
-}
-
-body.no-scroll {
-  overflow: hidden;
-  touch-action: none; /* para impedir scroll em dispositivos móveis */
-}
-
 /* ==================== 2. HEADER ==================== */
 header {
   position: fixed;
@@ -72,7 +49,7 @@ header {
 
 @media (hover: hover) {
   .news-btn:hover {
-    transform: scale(1.08);
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -219,7 +196,7 @@ body.dark-mode .news-item.news-empty p {
   font-size: 16px;
   border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.3s ease;
+  transition: background-color var(--ui-motion);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -230,12 +207,12 @@ body.dark-mode .news-item.news-empty p {
 
 @media (hover: hover) {
   .news-item .news-btn-link {
-    transition: background-color 0.3s ease, transform 0.2s ease;
+    transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
   }
 
   .news-item .news-btn-link:hover {
-    background-color: #006400;
-    transform: scale(1.05);
+    background-color: #005000;
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -298,7 +275,7 @@ body.dark-mode .news-load-more {
   padding: 8px 16px;
   cursor: pointer;
   border-radius: 6px;
-  transition: all 0.3s ease;
+  transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
 }
 
 .btn-register {
@@ -308,7 +285,7 @@ body.dark-mode .news-load-more {
 }
 
 .btn-register:hover {
-  background-color: #006400; /* verde mais escuro */
+  background-color: #005000;
 }
 
 .btn-login {
@@ -328,7 +305,7 @@ body.dark-mode .news-load-more {
 }
 
 .btn-logout:hover {
-  background-color: #006400;
+  background-color: #005000;
 }
 
 .btn-admin {
@@ -361,7 +338,7 @@ body.dark-mode .news-load-more {
   align-items: center;
   position: relative;
   box-shadow: 0 12px 35px rgba(0, 0, 0, 4.5); /* sombra atrás */
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition: transform var(--ui-motion), box-shadow var(--ui-motion), background-color var(--ui-motion), color var(--ui-motion), border-color var(--ui-motion);
 }
 
 .auth-content {
@@ -388,7 +365,7 @@ body.dark-mode .news-load-more {
   border-radius: 10px;
   font-size: 16px;
   outline: none;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
+  transition: border-color var(--ui-motion), box-shadow var(--ui-motion), background-color var(--ui-motion), color var(--ui-motion);
 }
 
 .auth-input:focus,
@@ -421,13 +398,13 @@ body.dark-mode .news-load-more {
   font-size: 18px;
   cursor: pointer;
   margin-bottom: 15px;
-  transition: background-color 0.3s ease;
+  transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
 }
 
 @media (hover: hover) {
-  .auth-btn:hover {
-    background-color: #006400;
-    transform: scale(1.05);
+  .auth-btn:enabled:hover {
+    background-color: #005000;
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -446,7 +423,7 @@ body.dark-mode .news-load-more {
   color: darkgreen;
   cursor: pointer;
   font-weight: bold;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion);
 }
 
 .auth-switch span:hover {
@@ -456,101 +433,9 @@ body.dark-mode .news-load-more {
 
 /* ==================== 5. TOOLTIPS DE VALIDAÇÃO ==================== */
 .input-wrapper {
-  position: relative;
-  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center; /* alinha o input e tooltip à esquerda */
-}
-
-.username-tooltip {
-  display: none;
-  position: absolute;
-  bottom: 100%; /* coloca o tooltip acima do input */
-  left: 0;
-  width: 100%;
-  margin-bottom: 8px; /* espaço entre input e tooltip */
-  background: darkgreen;
-  color: white;
-  font-size: 14px;
-  padding: 10px;
-  border-radius: 8px;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-  z-index: 10;
-  transform: translateY(-8px); /* pequeno ajuste */
-}
-
-.username-tooltip p {
-  margin: 4px 0;
-  color: #ff5555; /* vermelho por padrão */
-}
-
-.username-tooltip .valid {
-  color: #9fff9c;
-}
-
-.username-tooltip.show {
-  display: block;
-}
-
-.email-tooltip {
-  display: none;
-  position: absolute;
-  bottom: 100%; /* acima do input */
-  left: 50%;
-  transform: translateX(-50%) translateY(-8px);
-  width: max-content;
-  max-width: 90%;
-  background: darkgreen;
-  color: white;
-  font-size: 14px;
-  padding: 10px;
-  border-radius: 8px;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-  z-index: 10;
-}
-
-.email-tooltip p {
-  margin: 4px 0;
-  color: #ff5555;
-}
-
-.email-tooltip .valid {
-  color: #9fff9c;
-}
-
-.email-tooltip.show {
-  display: block;
-}
-
-.password-tooltip {
-  display: none;
-  position: absolute;
-  bottom: 100%;
-  left: 50%;
-  transform: translateX(-50%) translateY(-8px);
-  width: max-content;
-  max-width: 90%;
-  background: darkgreen;
-  color: white;
-  font-size: 14px;
-  padding: 10px;
-  border-radius: 8px;
-  box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-  z-index: 10;
-}
-
-.password-tooltip p {
-  margin: 4px 0;
-  color: #ff5555;
-}
-
-.password-tooltip .valid {
-  color: #9fff9c;
-}
-
-.password-tooltip.show {
-  display: block;
 }
 
 /* ==================== PASSWORD TOGGLE ICON ==================== */
@@ -578,14 +463,14 @@ body.dark-mode .news-load-more {
   align-items: center;
   justify-content: center;
   color: darkgreen;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion);
   width: 24px;
   height: 24px;
 }
 
 @media (hover: hover) {
   .password-toggle {
-    transition: color 0.3s ease, transform 0.3s ease;
+    transition: color var(--ui-motion), transform var(--ui-motion);
   }
 }
 
@@ -611,469 +496,16 @@ body.dark-mode .news-load-more {
   display: block;
 }
 
-#username-tooltip p,
-#email-tooltip p,
-#password-tooltip p {
-  margin: 2px 0;
-  font-size: 0.9em;
-  color: #ff5555; /* vermelho padrão (inválido) */
-  transition: color 0.3s ease;
-}
-
-#username-tooltip p.valid,
-#email-tooltip p.valid,
-#password-tooltip p.valid {
-  color: greenyellow; /* verde quando válida */
-}
-
-#rule-email-format.valid {
-  color: #9fff9c; /* verde */
-}
-
 /* ==================== 6. HERO SECTION ==================== */
 .hero {
   position: relative;
+  isolation: isolate;
   width: 100%;
   height: 65vh; /* ocupa a tela inteira */
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
-}
-
-.historia-page-body {
-  margin: 0;
-  font-family: "Roboto", sans-serif;
-  background: #f4f4f4;
-  color: #111;
-}
-
-.historia-header-actions {
-  position: fixed;
-  top: 20px;
-  left: 0;
-  right: 0;
-  z-index: 30;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 16px;
-  pointer-events: none;
-}
-
-.historia-header-right {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.historia-back-btn,
-.historia-chapters-btn,
-.historia-download-btn {
-  pointer-events: auto;
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
-  padding: 10px 15px;
-  border-radius: 999px;
-  text-decoration: none;
-  font-weight: 700;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
-  border: none;
-  cursor: pointer;
-  font-size: 0.95rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-}
-
-.historia-back-btn svg,
-.historia-chapters-btn svg,
-.historia-download-btn svg {
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-}
-
-.historia-back-btn svg,
-.historia-chapters-btn svg {
-  fill: currentColor;
-}
-
-.historia-download-btn svg {
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
-.historia-chapters-btn {
-  display: none;
-}
-
-.historia-download-btn {
-  display: inline-flex;
-}
-
-.historia-chapters-modal {
-  position: fixed;
-  inset: 0;
-  z-index: 60;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
-  background: rgba(0, 0, 0, 0.68);
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 0.2s ease, visibility 0.2s ease;
-}
-
-.historia-chapters-modal.is-open {
-  opacity: 1;
-  visibility: visible;
-}
-
-.historia-chapters-modal-dialog {
-  width: min(92vw, 460px);
-  max-height: 82vh;
-  overflow: auto;
-  background: #fff;
-  border-radius: 18px;
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.26);
-  padding: 22px 20px 20px;
-}
-
-.historia-chapters-modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.historia-chapters-modal-header h2 {
-  font-size: 1.2rem;
-  color: #111;
-}
-
-.historia-chapters-close {
-  border: none;
-  background: transparent;
-  font-size: 1.4rem;
-  cursor: pointer;
-  color: #444;
-}
-
-.historia-chapters-list ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.historia-chapters-list a {
-  display: block;
-  text-decoration: none;
-  color: #111;
-  border: 1px solid #ddd;
-  border-radius: 12px;
-  padding: 12px 14px;
-  font-weight: 600;
-}
-
-.historia-chapters-list a:hover {
-  background: #f6f6f6;
-}
-
-.historia-hero-section {
-  position: relative;
-  min-height: 30vh;
-  max-height: 320px;
-  height: clamp(240px, 32vh, 320px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  background: #111;
-}
-
-.historia-hero-bg {
-  position: absolute;
-  inset: 0;
-  background-size: cover;
-  background-position: center;
-  filter: blur(14px);
-  transform: scale(1.05);
-}
-
-.historia-hero-overlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.55);
-}
-
-.historia-hero-copy {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  padding: 0 20px;
-}
-
-.historia-hero-image {
-  max-width: 560px;
-  width: 100%;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 24px 40px rgba(0, 0, 0, 0.35));
-}
-
-.historia-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 280px) minmax(0, 1fr);
-  gap: 48px;
-  max-width: 1180px;
-  width: 100%;
-  margin: 0 auto;
-  padding: 60px 12px 100px 24px;
-  box-sizing: border-box;
-  align-items: start;
-}
-
-.historia-layout-single {
-  grid-template-columns: 1fr;
-  justify-items: center;
-  padding: 60px 24px 100px;
-  min-height: calc(100vh - 380px);
-}
-
-.historia-content.historia-single-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  max-width: 800px;
-  margin: 0 auto;
-  gap: 20px;
-}
-
-.historia-sidebar {
-  position: sticky;
-  top: 100px;
-  align-self: start;
-}
-
-.historia-summary ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.historia-summary li {
-  margin-bottom: 18px;
-}
-
-.historia-summary a {
-  color: #7a7a7a;
-  text-decoration: none;
-  font-weight: 600;
-  font-size: 1rem;
-  transition: color 0.2s ease;
-}
-
-.historia-summary a.active {
-  color: #111;
-  font-weight: 600;
-}
-
-.historia-summary a:hover {
-  color: #111;
-}
-
-.historia-content {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: flex-start;
-  font-family: "Times New Roman", Times, serif;
-}
-
-.historia-content.historia-single-body {
-  align-items: center;
-  justify-content: center;
-}
-
-.historia-chapter {
-  width: 100%;
-  max-width: 760px;
-  padding: 0;
-  margin-bottom: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  scroll-margin-top: 25vh;
-}
-
-.historia-chapter h2 {
-  margin: 0 0 14px;
-  font-size: 2rem;
-  letter-spacing: 0.02em;
-  color: #111;
-  text-align: left;
-  width: 100%;
-  font-family: "Times New Roman", Times, serif;
-}
-
-.historia-paragraph {
-  margin: 0 0 8pt;
-  width: 100%;
-  font-size: 1.15rem;
-  line-height: 1.7;
-  color: #212121;
-  text-align: justify;
-  text-indent: 0.5cm;
-  white-space: pre-wrap;
-  font-family: "Times New Roman", Times, serif;
-  word-wrap: break-word;
-  overflow-wrap: break-word;
-  word-break: normal;
-  hyphens: none;
-}
-
-@media (max-width: 900px) {
-  .historia-paragraph {
-    text-align: left;
-  }
-}
-
-.historia-layout-single .historia-paragraph {
-  text-align: left;
-  max-width: 100%;
-  width: 100%;
-  margin-left: 0;
-}
-
-.historia-paragraph .historia-line {
-  display: block;
-  text-indent: 0.5cm;
-}
-
-.historia-chapter h2 {
-  margin: 0 0 16px;
-  font-size: 2.2rem;
-  letter-spacing: 0.02em;
-  color: #111;
-  text-align: left;
-  font-family: "Times New Roman", Times, serif;
-}
-
-.historia-notfound {
-  max-width: 760px;
-  margin: 60px auto;
-  text-align: center;
-}
-
-.historia-notfound h2 {
-  font-size: 2rem;
-  margin-bottom: 20px;
-}
-
-.historia-notfound p {
-  margin-bottom: 26px;
-  color: #444;
-  line-height: 1.7;
-}
-
-.historia-home-btn {
-  display: inline-block;
-  background: #1f5f33;
-  color: #fff;
-  padding: 14px 26px;
-  border-radius: 999px;
-  text-decoration: none;
-  font-weight: 700;
-}
-
-@media (max-width: 820px) {
-  .historia-chapters-btn {
-    display: inline-flex;
-  }
-
-  .historia-sidebar {
-    display: none;
-  }
-
-  .historia-layout {
-    grid-template-columns: 1fr;
-    gap: 24px;
-    max-width: 980px;
-    padding: 40px 20px 84px;
-  }
-
-  .historia-hero-section {
-    min-height: 22vh;
-    max-height: 250px;
-    height: clamp(200px, 24vh, 250px);
-  }
-}
-
-@media (max-width: 720px) {
-  .historia-header-actions {
-    top: 14px;
-    padding: 0 12px;
-  }
-
-  .historia-back-btn,
-  .historia-chapters-btn,
-  .historia-download-btn {
-    padding: 9px 13px;
-    font-size: 0.9rem;
-  }
-
-  .historia-header-actions {
-    align-items: flex-start;
-  }
-
-  .historia-header-right {
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 8px;
-  }
-
-  .historia-hero-section {
-    min-height: 20vh;
-    max-height: 220px;
-    height: clamp(180px, 22vh, 220px);
-  }
-
-  .historia-hero-copy {
-    padding: 0 18px;
-  }
-
-  .historia-hero-copy h1 {
-    font-size: 2.2rem;
-  }
-
-  .historia-layout {
-    padding: 34px 18px 80px;
-  }
-
-  .historia-chapter h2 {
-    font-size: 1.55rem;
-  }
-
-  .historia-paragraph {
-    font-size: 0.95rem;
-    line-height: 1.48;
-    text-indent: 0.35cm;
-  }
 }
 
 .background-slideshow {
@@ -1083,7 +515,7 @@ body.dark-mode .news-load-more {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  z-index: -1;
+  z-index: 0;
 }
 
 .bg-slide {
@@ -1092,12 +524,19 @@ body.dark-mode .news-load-more {
   left: 0;
   width: 100%;
   height: 100%;
-  background-size: cover;
-  background-position: center;
+  object-fit: cover;
   opacity: 0;
-  transition: opacity 1s ease-in-out;
   filter: blur(8px);
   transform: scale(1.05);
+}
+
+.bg-slide.is-visible {
+  opacity: 1;
+}
+
+.bg-slide.is-entering {
+  z-index: 1;
+  transition: opacity 1s ease-in-out;
 }
 
 .main-logo {
@@ -1109,7 +548,6 @@ body.dark-mode .news-load-more {
 
 /* ==================== 7. CONTEÚDO PRINCIPAL ==================== */
 .content {
-  background: white; /* garante fundo branco depois da Hero */
   padding: 50px 20px;
   text-align: center;
 }
@@ -1160,7 +598,7 @@ body.dark-mode .news-load-more {
   position: relative;
   border-radius: 8px;
   overflow: hidden;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
+  transition: scale var(--ui-motion), box-shadow var(--ui-motion);
   width: 100%;
   max-width: 270px;
 }
@@ -1173,7 +611,7 @@ body.dark-mode .news-load-more {
 
 @media (hover: hover) {
   .card:hover {
-    transform: scale(1.05);
+    scale: var(--ui-hover-scale);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
   }
 }
@@ -1232,7 +670,7 @@ body.dark-mode .news-load-more {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
-  transition: opacity 0.3s ease, visibility 0.3s ease;
+  transition: opacity var(--ui-motion), visibility var(--ui-motion);
 }
 
 .popup-overlay.show {
@@ -1260,7 +698,7 @@ body.dark-mode .news-load-more {
   overflow-x: hidden;
   opacity: 0;
   transform: scale(0.95);
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity var(--ui-motion), transform var(--ui-motion), background-color var(--ui-motion), border-color var(--ui-motion);
 }
 
 .popup-overlay.show > .popup,
@@ -1351,17 +789,13 @@ body.dark-mode .news-load-more {
   overflow-wrap: anywhere;
   border-radius: 6px;
   cursor: pointer;
-  transition: background-color 0.3s ease;
+  transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
 }
 
 @media (hover: hover) {
-  .popup-buttons button {
-    transition: background-color 0.3s ease, transform 0.3s ease;
-  }
-
-  .popup-buttons button:hover {
-    background-color: #006400;
-    transform: scale(1.05);
+  .popup-buttons button:enabled:not(.disabled):hover {
+    background-color: #005000;
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -1401,7 +835,7 @@ body.dark-mode .news-load-more {
   background: transparent;
   border: none;
   cursor: pointer;
-  transition: transform 0.2s ease;
+  transition: scale var(--ui-motion);
 }
 
 .like-btn .like-icon svg {
@@ -1409,7 +843,7 @@ body.dark-mode .news-load-more {
   height: 22px;
   stroke: darkgreen; /* borda */
   fill: none; /* preenchido branco */
-  transition: fill 0.2s ease, transform 0.2s ease;
+  transition: fill var(--ui-motion), stroke var(--ui-motion), transform var(--ui-motion);
 }
 
 .like-btn.liked .like-icon svg {
@@ -1419,7 +853,7 @@ body.dark-mode .news-load-more {
 
 @media (hover: hover) {
   .like-btn:hover {
-    transform: scale(1.1);
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -1527,17 +961,17 @@ body.dark-mode .news-load-more {
   margin-left: 8px;
   line-height: 1;
   padding: 0;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion);
 }
 
 @media (hover: hover) {
   #comment-submit {
-    transition: transform 0.2s ease, color 0.3s ease;
+    transition: scale var(--ui-motion), color var(--ui-motion);
   }
 
   #comment-submit:hover {
     color: #006400;
-    transform: scale(1.1);
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -1562,7 +996,7 @@ body.dark-mode .news-load-more {
   text-decoration: underline;
   cursor: pointer;
   font-weight: bold;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion);
 }
 
 #login-link:hover {
@@ -1578,30 +1012,38 @@ body.dark-mode .news-load-more {
   height: 100%;
   background: rgba(0, 0, 0, 0.5);
   z-index: 999; /* atrás da sidebar */
-  display: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--ui-motion), visibility var(--ui-motion);
 }
 
 .sidebar-overlay.show {
-  display: block;
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 
 .sidebar {
   position: fixed;
   top: 0;
-  left: -250px; /* largura inicial fora da tela */
+  left: 0;
   width: 250px;
   height: 100%;
   background-color: darkgreen;
   color: white;
   z-index: 1000; /* na frente do cabeçalho */
-  transition: left 0.3s ease;
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform var(--ui-motion), visibility var(--ui-motion);
   box-shadow: 2px 0 10px rgba(0, 0, 0, 0.5);
   padding-top: 20px;
   overflow-y: auto;
 }
 
 .sidebar.open {
-  left: 0;
+  transform: none;
+  visibility: visible;
 }
 
 .sidebar::before {
@@ -1659,7 +1101,7 @@ body.dark-mode .news-load-more {
   padding: 20px 0;
   cursor: pointer;
   position: relative;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion);
 }
 
 @media (hover: hover) {
@@ -1835,37 +1277,6 @@ body.dark-mode .news-load-more {
   margin-bottom: 15px;
 }
 
-.account-input-wrapper .tooltip {
-  display: none;
-  position: absolute;
-  bottom: 150%; /* aparece acima do input */
-  left: 0;
-  background: darkgreen;
-  color: #fff;
-  padding: 10px 14px;
-  border-radius: 6px;
-  font-size: 0.9rem;
-  z-index: 2147483646;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
-}
-
-.account-input-wrapper .tooltip.show {
-  display: block;
-}
-
-.account-popup:not(.is-editing) #account-username-tooltip-popup {
-  display: none;
-}
-
-.account-input-wrapper .tooltip p {
-  margin: 4px 0;
-  color: #ff0000;
-}
-
-.account-input-wrapper .tooltip p.valid {
-  color: greenyellow; /* verde para válido */
-}
-
 /* ==================== 17. POPUP DELETE ACCOUNT ==================== */
 #delete-account-popup-overlay {
   position: fixed;
@@ -1946,7 +1357,7 @@ body.dark-mode .news-load-more {
   color: darkgreen;
   font-weight: bold;
   cursor: pointer;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion);
   text-decoration: none;
 }
 
@@ -2014,7 +1425,7 @@ body.dark-mode .news-load-more {
 
 .parceiro {
   cursor: pointer;
-  transition: transform 0.3s ease;
+  transition: scale var(--ui-motion);
 }
 
 .parceiros-line {
@@ -2027,7 +1438,7 @@ body.dark-mode .news-load-more {
 
 @media (hover: hover) {
   .parceiro:hover {
-    transform: scale(1.05);
+    scale: var(--ui-hover-scale);
   }
 }
 
@@ -2065,7 +1476,6 @@ body.dark-mode .news-load-more {
 
 /* ==================== 20. POPUP PARCEIROS ==================== */
 #partner-popup-overlay {
-    display: none; /* escondido por padrão */
     position: fixed;
     top: 0;
     left: 0;
@@ -2094,7 +1504,7 @@ body.dark-mode .news-load-more {
     /* Opcional: animação suave */
     opacity: 0;
     transform: scale(0.95);
-    transition: opacity 0.3s ease, transform 0.3s ease;
+    transition: opacity var(--ui-motion), transform var(--ui-motion), background-color var(--ui-motion), border-color var(--ui-motion);
 }
 
 #partner-popup-overlay.show .partner-popup {
@@ -2135,7 +1545,7 @@ body.dark-mode .news-load-more {
     text-decoration: none;
     color: darkgreen; /* cor dos ícones */
     font-size: 0; /* remove texto se houver */
-    transition: color 0.3s;
+    transition: color var(--ui-motion);
 }
 
 @media (hover: hover) {
@@ -2170,12 +1580,12 @@ body.dark-mode .news-load-more {
   display: inline-block;
   margin: 0 15px;
   color: darkgreen;
-  transition: transform 0.3s ease, color 0.3s ease;
+  transition: scale var(--ui-motion), color var(--ui-motion);
 }
 
 @media (hover: hover) {
   .footer a:hover {
-    transform: scale(1.2);
+    scale: var(--ui-hover-scale);
     color: #006400;
   }
 }
@@ -2190,7 +1600,7 @@ body.dark-mode .news-load-more {
   width: 35px;
   height: 35px;
   fill: black;
-  transition: fill 0.3s ease;
+  transition: fill var(--ui-motion);
 }
 
 @media (hover: hover) {
@@ -2209,7 +1619,7 @@ body.dark-mode .news-load-more {
   color: darkgreen;
   text-decoration: none;
   font-weight: bold;
-  transition: color 0.3s ease;
+  transition: color var(--ui-motion), scale var(--ui-motion);
   cursor: pointer;
 }
 
@@ -2219,7 +1629,7 @@ body.dark-mode .news-load-more {
 
 /* ==================== 22. POPUP FAQ ==================== */
 .faq-popup {
-  display: none; /* oculto inicialmente */
+  align-items: flex-start;
   position: fixed;
   z-index: 99999;
   left: 0; top: 0;
@@ -2240,6 +1650,14 @@ body.dark-mode .news-load-more {
   /* Limite de altura e rolagem */
   max-height: 80vh;   /* ocupa no máximo 80% da altura da tela */
   overflow-y: auto;   /* ativa scroll vertical quando necessário */
+  opacity: 0;
+  transform: scale(.95);
+  transition: opacity var(--ui-motion), transform var(--ui-motion), background-color var(--ui-motion), color var(--ui-motion);
+}
+
+.faq-popup.show .faq-content {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .faq-content h2 {
@@ -2278,7 +1696,7 @@ body.dark-mode .news-load-more {
 }
 
 .dark-mode-btn svg {
-  transition: transform 0.3s ease;
+  transition: transform var(--ui-motion);
 }
 
 @media (hover: hover) {
@@ -2305,16 +1723,6 @@ body.dark-mode {
   color: #f0f0f0; /* texto mais claro */
 }
 
-footer.dark-mode {
-  background: #121212; /* fundo geral escuro */
-  color: #f0f0f0; /* texto mais claro */
-}
-
-body.dark-mode .content {
-  background: #1e1e1e;
-  color: #f0f0f0;
-}
-
 body.dark-mode .auth-popup,
 body.dark-mode .popup,
 body.dark-mode .account-popup,
@@ -2322,13 +1730,6 @@ body.dark-mode .faq-content {
   background: #1e1e1e;
   color: #f0f0f0;
   border-color: #444;
-}
-
-body.dark-mode .auth-input,
-body.dark-mode .account-input {
-  background: #2a2a2a;
-  color: #f0f0f0;
-  border: 2px solid #555;
 }
 
 body.dark-mode .auth-input:focus,
@@ -2366,10 +1767,6 @@ body.dark-mode .footer a:hover svg {
   fill: #bfff00;
 }
 
-body.dark-mode .parceiros {
-  background: #1e1e1e;
-}
-
 body.dark-mode footer img {
   filter: invert(1);
 }
@@ -2382,9 +1779,6 @@ body.dark-mode .auth-title,
 body.dark-mode .auth-input,
 body.dark-mode .auth-btn,
 body.dark-mode .auth-switch span,
-body.dark-mode .username-tooltip,
-body.dark-mode .email-tooltip,
-body.dark-mode .password-tooltip,
 body.dark-mode .account-guide,
 body.dark-mode .account-input,
 body.dark-mode .like-btn .like-icon svg,
@@ -2406,7 +1800,7 @@ body.dark-mode .cards-sort-bar label {
 }
 
 body.dark-mode .cards-sort-bar select {
-  border: 2px solid white;
+  border-color: white;
   background: #1e1e1e;
   color: white;
 }
@@ -2474,7 +1868,7 @@ body.dark-mode .popup-buttons button {
   border: none;
 }
 
-body.dark-mode .popup-buttons button:hover {
+body.dark-mode .popup-buttons button:enabled:not(.disabled):hover {
   background-color: #f0f0f0;
   color: black;
 }
@@ -2494,7 +1888,6 @@ body.dark-mode #popup-comments {
 body.dark-mode .auth-input,
 body.dark-mode .account-input {
   background-color: #1e1e1e;
-  border: 2px solid #555;
   border-color: #555;
   color: white;
 }
@@ -2574,18 +1967,6 @@ body.dark-mode #login-link:hover {
     min-height: 20px;
   }
 
-  .username-tooltip {
-    font-size: 18px;
-  }
-
-  .email-tooltip {
-    font-size: 18px;
-  }
-
-  .password-tooltip {
-    font-size: 18px;
-  }
-
   .auth-switch {
     font-size: 18px;
     text-align: center;
@@ -2624,11 +2005,11 @@ body.dark-mode #login-link:hover {
   .footer img {
     width: 48px;
     height: 48px;
-    transition: transform 0.3s ease;
+    transition: scale var(--ui-motion), filter var(--ui-motion);
   }
 
   .footer img:hover {
-    transform: scale(1.2);
+    scale: var(--ui-hover-scale);
   }
 
   h3 {
@@ -2809,18 +2190,6 @@ body.dark-mode #login-link:hover {
     min-height: 16px;
   }
 
-  .username-tooltip {
-    font-size: 12px;
-  }
-
-  .email-tooltip {
-    font-size: 12px;
-  }
-
-  .password-tooltip {
-    font-size: 12px;
-  }
-
   .auth-switch {
     font-size: 12px;
     text-align: center;
@@ -2850,11 +2219,11 @@ body.dark-mode #login-link:hover {
   .footer img {
     width: 32px;
     height: 32px;
-    transition: transform 0.3s ease;
+    transition: scale var(--ui-motion), filter var(--ui-motion);
   }
 
   .footer img:hover {
-    transform: scale(1.2);
+    scale: var(--ui-hover-scale);
   }
 
   h3 {
@@ -3057,21 +2426,12 @@ body.dark-mode #login-link:hover {
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   backdrop-filter: blur(10px);
-  animation: slideIn 0.3s ease-out;
-  transform: translateX(400px);
-  opacity: 0;
-  transition: all 0.3s ease;
   pointer-events: auto;
   max-width: 100%;
   word-wrap: break-word;
   font-size: 14px;
   font-weight: 500;
   min-height: 44px;
-}
-
-.toast.show {
-  transform: translateX(0);
-  opacity: 1;
 }
 
 /* Tipos de toast */
@@ -3127,7 +2487,7 @@ body.dark-mode #login-link:hover {
   margin-left: 8px;
   flex-shrink: 0;
   opacity: 0.8;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--ui-motion);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3137,34 +2497,6 @@ body.dark-mode #login-link:hover {
 
 .toast-close:hover {
   opacity: 1;
-}
-
-/* Animações */
-@keyframes slideIn {
-  from {
-    transform: translateX(400px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-/* Toast saindo (via CSS quando classe .show é removida) */
-.toast:not(.show) {
-  animation: slideOut 0.3s ease-out forwards;
-}
-
-@keyframes slideOut {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(400px);
-    opacity: 0;
-  }
 }
 
 /* Responsividade */
@@ -3209,68 +2541,26 @@ body.dark-mode .toast-info {
   border-left-color: #0d47a1;
 }
 
-/* ==================== 31. SCROLLBAR CUSTOMIZADO ==================== */
 
-/* Scrollbar do webkit (Chrome, Safari, Edge) */
-::-webkit-scrollbar {
-  width: 12px; /* largura do scrollbar */
+/* The page canvas is shared by the catalog, gaps and partner section. */
+body, .footer, .account-popup, #popup-comments,
+.login-warning, .comment {
+  transition: background-color var(--ui-motion), color var(--ui-motion), border-color var(--ui-motion);
 }
 
-::-webkit-scrollbar-track {
-  background: transparent; /* fundo transparente */
+.auth-title, .popup-description, .comment strong, #comments-container,
+#popup-comments h3, #like-count, .account-guide, .forgot-password,
+.delete-popup-text, .parceiros h2, .parceiros-line, .cards-sort-bar label,
+.popup-close, .close {
+  transition: color var(--ui-motion), border-color var(--ui-motion);
 }
 
-::-webkit-scrollbar-thumb {
-  background-color: #d3d3d3; /* cinza claro */
-  border-radius: 10px; /* bordas arredondadas (cápsula) */
-  border: 3px solid transparent;
-  background-clip: padding-box;
-  transition: background-color 0.3s ease;
-}
+.news-btn { transition: scale var(--ui-motion); }
+.footer img { transition: filter var(--ui-motion), scale var(--ui-motion); }
 
-::-webkit-scrollbar-thumb:hover {
-  background-color: #999999; /* cinza mais escuro no hover */
-  border-radius: 10px;
-  border: 3px solid transparent;
-  background-clip: padding-box;
-}
-
-/* Firefox */
-* {
-  scrollbar-color: #d3d3d3 transparent;
-  scrollbar-width: thin;
-}
-
-/* Scrollbar do Firefox no hover (simulado) */
-*:hover {
-  scrollbar-color: #999999 transparent;
-}
-
-/* Dark mode - scrollbar cinzento mais suave */
-body.dark-mode ::-webkit-scrollbar-thumb {
-  background-color: #555555; /* cinza escuro para dark mode */
-}
-
-body.dark-mode ::-webkit-scrollbar-thumb:hover {
-  background-color: #888888; /* cinza mais claro no hover em dark mode */
-}
-
-body.dark-mode {
-  scrollbar-color: #555555 transparent;
-}
-
-body.dark-mode:hover {
-  scrollbar-color: #888888 transparent;
-}
-
-/* ==================== FORMATAÇÃO DE TEXTO ==================== */
-
-.text-censored {
-  background-color: #000;
-  color: #000;
-  padding: 2px 4px;
-  border-radius: 2px;
-  user-select: none;
-  cursor: default;
-  font-weight: inherit;
+@media (hover: hover) {
+  .auth-buttons button:enabled:hover,
+  .account-buttons button:enabled:hover {
+    scale: var(--ui-hover-scale);
+  }
 }

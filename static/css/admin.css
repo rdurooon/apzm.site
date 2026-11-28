@@ -128,7 +128,7 @@ body {
   background-color: rgba(255, 255, 255, 0.18);
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.18);
-  transition: background-color 0.25s ease;
+  transition: background-color var(--ui-motion);
 }
 
 .site-toggle-slider::before {
@@ -140,7 +140,7 @@ body {
   top: 4px;
   background-color: #fff;
   border-radius: 50%;
-  transition: transform 0.25s ease;
+  transition: transform var(--ui-motion);
 }
 
 .site-toggle-checkbox:checked + .site-toggle-slider {
@@ -224,7 +224,7 @@ body {
   padding: 8px 12px;
   cursor: pointer;
   font-size: 1.1rem;
-  transition: background-color 0.3s ease;
+  transition: background-color var(--ui-motion);
   color: white;
   font-weight: bold;
 }
@@ -265,7 +265,7 @@ body {
   color: white; /* muda para branco quando aberto */
   cursor: pointer;
   z-index: 1001;
-  transition: transform 0.3s ease;
+  transition: transform var(--ui-motion);
 }
 
 /* quando aberto, transforma o hamburguer em X */
@@ -280,18 +280,21 @@ body {
 .sidebar {
   position: fixed;
   top: 0;
-  left: -250px;
+  left: 0;
   width: 250px;
   height: 100%;
   background-color: darkgreen;
   padding-top: 60px;
-  transition: left 0.3s ease;
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform var(--ui-motion), visibility var(--ui-motion);
   overflow-y: auto;
   z-index: 1000;
 }
 
 .sidebar.active {
-  left: 0;
+  transform: none;
+  visibility: visible;
 }
 
 .sidebar-menu {
@@ -314,11 +317,11 @@ body {
 }
 
 .menu-item:hover {
-  background-color: #006400;
+  background-color: #075207;
 }
 
 .arrow {
-  transition: transform 0.3s ease;
+  transition: transform var(--ui-motion);
 }
 
 .sidebar-footer {
@@ -336,19 +339,35 @@ body {
   color: darkgreen;
   text-decoration: none;
   font-weight: 500;
-  transition: all 0.3s;
+  transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
 }
 
 .back-home-btn:hover {
   background-color: #f0f0f0;
-  transform: translateY(-2px);
+  scale: var(--ui-hover-scale);
 }
 
 /* Submenu */
+.submenu-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--ui-motion), opacity var(--ui-motion), visibility var(--ui-motion);
+}
+
+.menu-item.open + .submenu-panel {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  visibility: visible;
+}
+
 .submenu {
+  min-height: 0;
+  overflow: hidden;
   list-style: none;
+  margin: 0;
   padding-left: 20px;
-  display: none;
 }
 
 .submenu li {
@@ -427,7 +446,7 @@ body {
 
 .card-action-buttons .btn-remove-card {
   background: #e74c3c;
-  transition: background-color 0.3s ease;
+  transition: background-color var(--ui-motion);
 }
 
 .card-action-buttons .btn-remove-card:hover {
@@ -442,7 +461,7 @@ body {
   border-radius: 10px;
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.3s;
+  transition: transform var(--ui-motion);
   width: 100%;
   height: 100%; /* Aumentado para melhor visualização */
 }
@@ -458,7 +477,7 @@ body {
 .reorganizar-card button {
   position: absolute;
   top: 50%;
-  transform: translateY(-50%);
+  translate: 0 -50%;
   background: rgba(0, 0, 0, 0.4); /* fundo preto translúcido */
   border: none;
   color: #fff;
@@ -467,11 +486,11 @@ body {
   z-index: 10;
   padding: 8px 12px; /* clique mais confortável */
   border-radius: 8px; /* cantos arredondados */
-  transition: transform 0.2s ease, background 0.3s, color 0.3s;
+  transition: scale var(--ui-motion), background var(--ui-motion), color var(--ui-motion);
 }
 
 .reorganizar-card button:hover {
-  transform: translateY(-50%) scale(1.2); /* animação suave no hover */
+  scale: var(--ui-hover-scale);
   background: rgba(0, 0, 0, 0.6); /* fundo mais escuro ao passar o mouse */
   color: darkgreen; /* destaque no hover */
 }
@@ -504,7 +523,7 @@ body {
   position: fixed;
   bottom: 20px;
   left: 50%;
-  transform: translateX(-50%);
+  translate: -50% 0;
   padding: 18px 40px;
   font-size: 1rem;
   font-weight: bold;
@@ -513,7 +532,7 @@ body {
   border: none;
   border-radius: 6px;
   cursor: pointer;
-  transition: background 0.3s;
+  transition: background var(--ui-motion);
   z-index: 100; /* fica acima de outros elementos */
 }
 .btn-save-cards:hover {
@@ -912,7 +931,7 @@ body {
   );
   box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
   z-index: 2;
-  transition: opacity 0.3s, transform 0.3s;
+  transition: opacity var(--ui-motion), transform var(--ui-motion);
   transform: rotate(-10deg);
 }
 
@@ -921,97 +940,8 @@ body {
   transform: rotate(-10deg);
 }
 
-.partner-form {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  width: 600px;
-  padding: 20px;
-  background: #fff;
-  border: 2px solid darkgreen;
-  border-radius: 10px;
-}
-
-.form-title {
-  color: darkgreen;
-  text-align: center;
-  font-size: 1.8rem;
-  margin-bottom: 10px;
-}
-
-.upload-box {
-  position: relative;
-  border: 2px dashed darkgreen;
-  border-radius: 10px;
-  height: 180px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  cursor: pointer;
-  color: darkgreen;
-  font-weight: bold;
-}
-
-.upload-box .plus {
-  font-size: 48px;
-  color: darkgreen;
-}
-
-.upload-box p {
-  margin-top: 8px;
-  font-size: 14px;
-  color: darkgreen;
-}
-
-.upload-box img.preview {
-  max-width: 100%;
-  max-height: 100%;
-  border-radius: 8px;
-  object-fit: contain;
-}
-
 .hidden {
   display: none;
-}
-
-#partner-desc {
-  border: 2px solid darkgreen;
-  border-radius: 8px;
-  padding: 12px;
-  min-height: 120px;
-  font-size: 16px;
-  resize: vertical;
-}
-
-.links label {
-  display: block;
-  margin-bottom: 10px;
-  font-weight: bold;
-  color: darkgreen;
-}
-
-.links input {
-  width: 100%;
-  padding: 10px;
-  border: 1px solid #ccc;
-  border-radius: 6px;
-}
-
-.btn-save-partner {
-  background: darkgreen;
-  color: white;
-  border: none;
-  padding: 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: bold;
-  transition: background 0.3s;
-}
-
-.btn-save-partner:hover {
-  background: #006400;
 }
 
 
@@ -1177,21 +1107,12 @@ body {
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
   backdrop-filter: blur(10px);
-  animation: slideIn 0.3s ease-out;
-  transform: translateX(400px);
-  opacity: 0;
-  transition: all 0.3s ease;
   pointer-events: auto;
   max-width: 100%;
   word-wrap: break-word;
   font-size: 14px;
   font-weight: 500;
   min-height: 44px;
-}
-
-.toast.show {
-  transform: translateX(0);
-  opacity: 1;
 }
 
 /* Tipos de toast */
@@ -1247,7 +1168,7 @@ body {
   margin-left: 8px;
   flex-shrink: 0;
   opacity: 0.8;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--ui-motion);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1257,34 +1178,6 @@ body {
 
 .toast-close:hover {
   opacity: 1;
-}
-
-/* Animações */
-@keyframes slideIn {
-  from {
-    transform: translateX(400px);
-    opacity: 0;
-  }
-  to {
-    transform: translateX(0);
-    opacity: 1;
-  }
-}
-
-/* Toast saindo */
-.toast:not(.show) {
-  animation: slideOut 0.3s ease-out forwards;
-}
-
-@keyframes slideOut {
-  from {
-    transform: translateX(0);
-    opacity: 1;
-  }
-  to {
-    transform: translateX(400px);
-    opacity: 0;
-  }
 }
 
 /* Responsividade */
@@ -1391,7 +1284,7 @@ body {
   cursor: pointer;
   font-size: 11px;
   font-weight: 700;
-  transition: background-color 0.2s ease;
+  transition: background-color var(--ui-motion);
   min-width: 24px;
   height: 24px;
   display: flex;
@@ -1423,16 +1316,6 @@ body {
   align-items: center;
   justify-content: center;
   z-index: 10000;
-  animation: fadeIn 0.2s ease;
-}
-
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 .schedule-modal {
@@ -1442,16 +1325,16 @@ body {
   padding: 40px;
   max-width: 500px;
   width: 90%;
-  animation: slideIn 0.3s ease;
+  animation: schedule-panel-in var(--ui-motion);
 }
 
-@keyframes slideIn {
+@keyframes schedule-panel-in {
   from {
-    transform: translateY(-50px);
+    transform: scale(.95);
     opacity: 0;
   }
   to {
-    transform: translateY(0);
+    transform: scale(1);
     opacity: 1;
   }
 }
@@ -1497,7 +1380,7 @@ body {
   padding: 8px 12px;
   cursor: pointer;
   font-weight: 600;
-  transition: background 0.2s;
+  transition: background var(--ui-motion);
 }
 
 .schedule-calendar-header button:hover {
@@ -1538,7 +1421,7 @@ body {
   cursor: pointer;
   font-size: 0.9rem;
   color: #333;
-  transition: all 0.2s;
+  transition: background-color var(--ui-motion), border-color var(--ui-motion), color var(--ui-motion);
   background: white;
 }
 
@@ -1606,7 +1489,7 @@ body {
   border-radius: 6px;
   font-size: 1rem;
   font-family: monospace;
-  transition: border-color 0.2s;
+  transition: border-color var(--ui-motion);
 }
 
 .schedule-time-input input:focus {
@@ -1629,7 +1512,7 @@ body {
   font-weight: 600;
   cursor: pointer;
   font-size: 0.95rem;
-  transition: all 0.2s;
+  transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
 }
 
 .schedule-modal-actions .btn-confirm {
@@ -1639,7 +1522,7 @@ body {
 
 .schedule-modal-actions .btn-confirm:hover {
   background: #27ae60;
-  transform: translateY(-2px);
+  scale: var(--ui-hover-scale);
   box-shadow: 0 4px 12px rgba(46, 204, 113, 0.3);
 }
 
@@ -1650,5 +1533,49 @@ body {
 
 .schedule-modal-actions .btn-cancel:hover {
   background: #d5dbdb;
-  transform: translateY(-2px);
+  scale: var(--ui-hover-scale);
+}
+
+.admin-site-toggle-container {
+    display: none;
+}
+
+.admin-overview-active .admin-site-toggle-container {
+    display: flex;
+}
+
+
+.menu-item, .submenu li {
+  transition: background-color var(--ui-motion), color var(--ui-motion);
+}
+
+.admin-upload-preview {
+  border-color: #ccc;
+  background-color: #f9f9f9;
+}
+
+.admin-upload-preview, .card-edit-image-preview {
+  transition: border-color var(--ui-motion), background-color var(--ui-motion);
+}
+
+@media (hover: hover) {
+  .admin-upload-preview:hover {
+    border-color: #27ae60;
+    background-color: #ecf0f1;
+  }
+
+  .card-action-buttons button:enabled:hover,
+  .btn-save-cards:enabled:hover,
+  .save-links:enabled:hover,
+  .card-links-save-btn:enabled:hover,
+  .story-pdf-upload-btn:enabled:hover,
+  .story-pdf-delete-btn:enabled:hover {
+    scale: var(--ui-hover-scale);
+  }
+}
+
+.card-action-buttons button, .card-action-buttons .btn-remove-card,
+.btn-save-cards, .save-links, .card-links-save-btn,
+.story-pdf-upload-btn, .story-pdf-delete-btn {
+  transition: background-color var(--ui-motion), color var(--ui-motion), scale var(--ui-motion);
 }
