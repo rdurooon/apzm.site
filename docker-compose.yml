@@ -1,0 +1,23 @@
+name: apzm-site
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${APZM_HTTP_BIND:-127.0.0.1:5000}:5000"
+    environment:
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-0}"
+    volumes:
+      - "${APZM_STATE_DIR:-../runtime}/data:/app/data"
+      - "${APZM_STATE_DIR:-../runtime}/images/cards:/app/static/images/cards"
+      - "${APZM_STATE_DIR:-../runtime}/images/titles:/app/static/images/titles"
+      - "${APZM_STATE_DIR:-../runtime}/images/covers:/app/static/images/covers"
+      - "${APZM_STATE_DIR:-../runtime}/images/news:/app/static/images/news"
+      - "${APZM_STATE_DIR:-../runtime}/images/parceiros:/app/static/images/parceiros"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/robots.txt', timeout=3).close()"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s

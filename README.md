@@ -2,6 +2,8 @@
 
 Acesse o site oficial: [amapazombies.com.br](https://amapazombies.com.br)
 
+Para subir ou atualizar o site com Docker, consulte o [guia de deploy](deploy/README.md).
+
 ---
 
 ## Sobre

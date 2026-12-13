@@ -11,3 +11,4 @@ venv.bak/
 .gitkeep
 *.db
 .pytest_cache/
+/.env
