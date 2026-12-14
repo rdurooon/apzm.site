@@ -1,5 +1,5 @@
 import { dismissOverlay } from "../motion.js";
-import { fecharSidebar, showDynamicPage } from "./layout.js";
+import { fecharSidebar, setSectionGuard, showDynamicPage } from "./layout.js";
 import { showQuickWarning } from "./ui.js";
 
 async function abrirSubguiaEscrever() {
@@ -61,85 +61,107 @@ async function abrirSubguiaEscrever() {
   showDynamicPage(container);
 
   const selectCard = container.querySelector("#story-card-select");
-  const storySlugInfo = container.querySelector("#story-slug-info");
-  const storySlugValue = container.querySelector("#story-slug-value");
   const heroImageEl = container.querySelector(".story-hero-image");
   const storyContent = container.querySelector("#story-content");
   const saveDraftBtn = container.querySelector("#save-draft-btn");
   const scheduleStoryBtn = container.querySelector("#schedule-story-btn");
   const publishStoryBtn = container.querySelector("#publish-story-btn");
   const undoStoryBtn = container.querySelector("#undo-story-btn");
+  const buttons = [saveDraftBtn, scheduleStoryBtn, publishStoryBtn, undoStoryBtn];
+  const emptyHero = heroImageEl.innerHTML;
+  const heroInput = document.createElement("input");
+  heroInput.type = "file";
+  heroInput.accept = "image/*";
+  heroInput.hidden = true;
+  container.appendChild(heroInput);
+
+  let selectedCard = "";
+  let loadedCard = "";
+  let savedContent = "";
+  let requestVersion = 0;
+  let saving = false;
+  const hasChanges = () => Boolean(loadedCard) && (
+    storyContent.value !== savedContent || heroInput.files.length > 0
+  );
+  const confirmDiscard = () => !hasChanges() || window.confirm("Descartar as alterações não salvas desta história?");
+  setSectionGuard(
+    () => !saving && confirmDiscard(),
+    () => saving || hasChanges(),
+  );
 
   TextFormatter.createFormattingToolbar("#story-content");
 
-
-
-  function setupCardHeroUpload(el) {
-    const fileInput = document.createElement("input");
-    fileInput.type = "file";
-    fileInput.accept = "image/*";
-    fileInput.style.display = "none";
-    document.body.appendChild(fileInput);
-
-    el.addEventListener("click", () => fileInput.click());
-
-    fileInput.addEventListener("change", () => {
-      const file = fileInput.files[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const img = document.createElement("img");
-        img.src = e.target.result;
-        img.style.width = "100%";
-        img.style.height = "100%";
-        img.style.objectFit = "cover";
-        img.style.borderRadius = "12px";
-        img.file = file;
-        el.innerHTML = "";
-        el.appendChild(img);
-      };
-      reader.readAsDataURL(file);
-    });
-
-    return fileInput;
+  function updateControls() {
+    const ready = Boolean(loadedCard) && loadedCard === selectCard.value;
+    storyContent.disabled = !ready || saving;
+    heroInput.disabled = !ready || saving;
+    selectCard.disabled = saving;
+    buttons.forEach(button => { button.disabled = !ready || saving; });
   }
 
-  const heroFileInput = setupCardHeroUpload(heroImageEl);
-
-  selectCard.addEventListener("change", async () => {
-    const selectedFile = selectCard.value;
-    if (!selectedFile) {
-      if (storySlugInfo) storySlugInfo.style.display = "none";
-      if (storySlugValue) storySlugValue.textContent = "";
-      if (storyContent) storyContent.value = "";
-      heroImageEl.innerHTML = '<div style="text-align: center; color: #999;"><span style="font-size: 36px; display: block;">+</span><span style="font-size: 14px;">Selecionar herói</span></div>';
+  function showHero(src) {
+    if (!src) {
+      heroImageEl.innerHTML = emptyHero;
       return;
     }
+    const image = document.createElement("img");
+    image.src = src;
+    image.style.cssText = "width:100%; height:100%; object-fit:cover; border-radius:12px;";
+    heroImageEl.replaceChildren(image);
+  }
 
-    try {
-      const res = await fetch(`/admin/get_story/${selectedFile}`);
-      const data = await res.json();
-      if (data.exists) {
-        if (storySlugInfo) storySlugInfo.style.display = "block";
-        if (storySlugValue) storySlugValue.textContent = data.slug || "";
-        if (storyContent) storyContent.value = data.content || "";
-        if (data.hero_image) {
-          heroImageEl.innerHTML = `<img src="/static/images/covers/${data.hero_image}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;" />`;
-        } else {
-          heroImageEl.innerHTML = '<div style="text-align: center; color: #999;"><span style="font-size: 36px; display: block;">+</span><span style="font-size: 14px;">Selecionar herói</span></div>';
-        }
-      } else {
-        if (storySlugInfo) storySlugInfo.style.display = "none";
-        if (storySlugValue) storySlugValue.textContent = "";
-        if (storyContent) storyContent.value = "";
-        heroImageEl.innerHTML = '<div style="text-align: center; color: #999;"><span style="font-size: 36px; display: block;">+</span><span style="font-size: 14px;">Selecionar herói</span></div>';
-      }
-    } catch (err) {
-      console.error(err);
-      showQuickWarning("Erro ao carregar história do card.", "error");
-    }
+  heroImageEl.addEventListener("click", () => {
+    if (!heroInput.disabled) heroInput.click();
   });
+
+  heroInput.addEventListener("change", () => {
+    const file = heroInput.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (heroInput.files[0] === file) showHero(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  async function loadStory(file) {
+    const version = ++requestVersion;
+    loadedCard = "";
+    heroInput.value = "";
+    storyContent.value = "";
+    savedContent = "";
+    showHero("");
+    updateControls();
+    if (!file) return;
+    try {
+      const res = await fetch(`/admin/get_story/${encodeURIComponent(file)}`, { cache: "no-store" });
+      if (!res.ok) throw new Error("Falha ao carregar a história.");
+      const data = await res.json();
+      if (version !== requestVersion || !container.isConnected) return;
+      storyContent.value = data.content || "";
+      savedContent = storyContent.value;
+      showHero(data.hero_image ? `/static/images/covers/${encodeURIComponent(data.hero_image)}` : "");
+      loadedCard = file;
+    } catch (error) {
+      if (version !== requestVersion || !container.isConnected) return;
+      selectedCard = "";
+      selectCard.value = "";
+      showQuickWarning("Erro ao carregar a história do card.", "error");
+    } finally {
+      if (version === requestVersion) updateControls();
+    }
+  }
+
+  selectCard.addEventListener("change", () => {
+    if (saving || !confirmDiscard()) {
+      selectCard.value = selectedCard;
+      return;
+    }
+    selectedCard = selectCard.value;
+    loadStory(selectedCard);
+  });
+
+  updateControls();
 
   function formatDateForInput(date) {
     const year = date.getFullYear();
@@ -168,7 +190,7 @@ async function abrirSubguiaEscrever() {
         </div>
 
         <div class="schedule-time-section">
-          <label>Selecione o horário</label>
+          <label>Selecione o horário (Brasília)</label>
           <div class="schedule-time-inputs">
             <div class="schedule-time-input">
               <label for="schedule-hour">Hora</label>
@@ -200,10 +222,23 @@ async function abrirSubguiaEscrever() {
     const cancelBtn = modal.querySelector(".btn-cancel");
     const confirmBtn = modal.querySelector(".btn-confirm");
 
-    let currentMonth = new Date();
-    let selectedDate = new Date();
+    const parts = Object.fromEntries(
+      new Intl.DateTimeFormat("pt-BR", {
+        timeZone: "America/Sao_Paulo", year: "numeric", month: "numeric", day: "numeric",
+      }).formatToParts().map(({ type, value }) => [type, Number(value)]),
+    );
+    const today = new Date(parts.year, parts.month - 1, parts.day);
+    const firstMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+    const lastMonth = new Date(today.getFullYear() + 1, today.getMonth(), 1);
+    const lastAllowedDate = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), Math.min(
+      today.getDate(), new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0).getDate(),
+    ));
+    let currentMonth = firstMonth;
+    let selectedDate = today;
 
     function renderCalendar() {
+      prevBtn.disabled = currentMonth <= firstMonth;
+      nextBtn.disabled = currentMonth >= lastMonth;
       const year = currentMonth.getFullYear();
       const month = currentMonth.getMonth();
       monthLabel.textContent = currentMonth.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
@@ -238,7 +273,9 @@ async function abrirSubguiaEscrever() {
         cell.textContent = day;
 
         const date = new Date(year, month, day);
-        const isToday = date.toDateString() === new Date().toDateString();
+        const isToday = +date === +today;
+        cell.disabled = date < today || date > lastAllowedDate;
+        cell.classList.toggle("disabled", cell.disabled);
         const isSelected = selectedDate.toDateString() === date.toDateString();
 
         if (isToday) cell.classList.add("today");
@@ -262,11 +299,13 @@ async function abrirSubguiaEscrever() {
     }
 
     prevBtn.addEventListener("click", () => {
+      if (currentMonth <= firstMonth) return;
       currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() - 1, 1);
       renderCalendar();
     });
 
     nextBtn.addEventListener("click", () => {
+      if (currentMonth >= lastMonth) return;
       currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
       renderCalendar();
     });
@@ -282,9 +321,20 @@ async function abrirSubguiaEscrever() {
     }
 
     confirmBtn.addEventListener("click", () => {
+      if (!hourInput.value || !minuteInput.value || !hourInput.checkValidity() || !minuteInput.checkValidity()) {
+        showQuickWarning("Informe uma hora e um minuto válidos.", "warning");
+        return;
+      }
       const hour = String(hourInput.value).padStart(2, "0");
       const minute = String(minuteInput.value).padStart(2, "0");
       const selectedValue = `${formatDateForInput(selectedDate)}T${hour}:${minute}:00`;
+      const localNow = new Intl.DateTimeFormat("sv-SE", {
+        timeZone: "America/Sao_Paulo", dateStyle: "short", timeStyle: "medium",
+      }).format().replace(" ", "T");
+      if (selectedValue <= localNow) {
+        showQuickWarning("Escolha um horário futuro no fuso de Brasília.", "warning");
+        return;
+      }
       closeModal(selectedValue);
     });
 
@@ -292,69 +342,47 @@ async function abrirSubguiaEscrever() {
   }
 
   async function saveStory(action, message) {
-    const selectedFile = selectCard.value;
+    const file = loadedCard;
+    if (!file || file !== selectCard.value || saving) return;
     const content = storyContent.value;
-
-    if (!selectedFile) {
-      showQuickWarning("Selecione um card antes de salvar.", "warning");
-      return;
-    }
     if (!content.trim()) {
       showQuickWarning("Escreva o conteúdo da história antes de salvar.", "warning");
       return;
     }
 
-    const buttons = [saveDraftBtn, scheduleStoryBtn, publishStoryBtn, undoStoryBtn];
-    buttons.forEach((button) => {
-      button.disabled = true;
-      button.textContent = "Salvando...";
-    });
-
+    saving = true;
+    updateControls();
     try {
       const formData = new FormData();
       formData.append("content", content);
       formData.append("action", action);
-      const heroImg = heroImageEl.querySelector("img");
-      if (heroImg && heroImg.file) {
-        formData.append("hero_image", heroImg.file);
-      }
+      const hero = heroInput.files[0];
+      if (hero) formData.append("hero_image", hero);
 
       if (action === "scheduled") {
-        const result = await new Promise((resolve) => {
-          createScheduleModal(resolve);
-        });
-
-        if (!result) {
-          showQuickWarning("A publicação programada foi cancelada.", "warning");
-          return;
-        }
-        formData.append("scheduled_at", result);
+        const scheduledAt = await new Promise(createScheduleModal);
+        if (!scheduledAt) return;
+        formData.append("scheduled_at", scheduledAt);
       }
 
-      const res = await fetch(`/admin/save_story/${selectedFile}`, {
+      const res = await fetch(`/admin/save_story/${encodeURIComponent(file)}`, {
         method: "POST",
         body: formData,
       });
-
       const data = await res.json();
-      if (data.success) {
-        if (storySlugInfo) storySlugInfo.style.display = "block";
-        if (storySlugValue) storySlugValue.textContent = data.slug || (storySlugValue.textContent || '');
-        showQuickWarning(message, "success");
-      } else {
+      if (!res.ok || !data.success) {
         showQuickWarning(data.error || "Erro ao salvar história.", "error");
+        return;
       }
+      savedContent = content;
+      heroInput.value = "";
+      showQuickWarning(message, "success");
     } catch (err) {
       console.error(err);
       showQuickWarning("Erro de rede ao salvar história.", "error");
     } finally {
-      buttons.forEach((button) => {
-        button.disabled = false;
-        if (button === saveDraftBtn) button.textContent = "Salvar rascunho";
-        if (button === scheduleStoryBtn) button.textContent = "Salvar e programar";
-        if (button === publishStoryBtn) button.textContent = "Salvar e publicar";
-        if (button === undoStoryBtn) button.textContent = "Desfazer alterações";
-      });
+      saving = false;
+      updateControls();
     }
   }
 
@@ -363,41 +391,37 @@ async function abrirSubguiaEscrever() {
   publishStoryBtn.addEventListener("click", () => saveStory("publish", "História publicada com sucesso!"));
 
   undoStoryBtn.addEventListener("click", async () => {
-    const selectedFile = selectCard.value;
-    if (!selectedFile) {
-      showQuickWarning("Selecione um card antes de desfazer.", "warning");
-      return;
-    }
-
+    const file = loadedCard;
+    if (!file || file !== selectCard.value || saving) return;
+    saving = true;
+    updateControls();
     try {
-      const res = await fetch(`/admin/undo_story/${selectedFile}`, { method: "POST" });
+      const res = await fetch(`/admin/undo_story/${encodeURIComponent(file)}`, { method: "POST" });
       const data = await res.json();
-      if (data.success) {
-        const storyRes = await fetch(`/admin/get_story/${selectedFile}`);
-        const storyData = await storyRes.json();
-        if (storyData.exists) {
-          if (storyContent) storyContent.value = storyData.content || "";
-          if (storySlugInfo) storySlugInfo.style.display = "block";
-          if (storySlugValue) storySlugValue.textContent = storyData.slug || "";
-          if (storyData.hero_image) {
-            heroImageEl.innerHTML = `<img src="/static/images/covers/${storyData.hero_image}" style="width:100%; height:100%; object-fit:cover; border-radius:12px;" />`;
-          } else {
-            heroImageEl.innerHTML = '<div style="text-align: center; color: #999;"><span style="font-size: 36px; display: block;">+</span><span style="font-size: 14px;">Selecionar herói</span></div>';
-          }
-        }
-        showQuickWarning("Alterações desfeitas com sucesso!", "success");
-      } else {
+      if (!res.ok || !data.success) {
         showQuickWarning(data.error || "Erro ao desfazer alterações.", "error");
+        return;
       }
+      await loadStory(file);
+      showQuickWarning("Alterações desfeitas com sucesso!", "success");
     } catch (err) {
       console.error(err);
       showQuickWarning("Erro de rede ao desfazer alterações.", "error");
+    } finally {
+      saving = false;
+      updateControls();
     }
   });
 
   try {
     const res = await fetch("/admin/list_cards");
+    if (!res.ok) throw new Error("Falha ao carregar cards.");
     const cards = await res.json();
+    if (!cards.length) {
+      selectCard.options[0].textContent = "Nenhum card cadastrado.";
+      selectCard.disabled = true;
+      return;
+    }
     cards.forEach((card) => {
       const option = document.createElement("option");
       option.value = card.file;

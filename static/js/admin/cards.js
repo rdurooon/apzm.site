@@ -140,7 +140,7 @@ async function editarCards() {
     const saveBtn = document.createElement("button");
     saveBtn.textContent = "Salvar Alterações";
     saveBtn.classList.add("btn-save-cards");
-    saveBtn.addEventListener("click", () => salvarAlteracoes(cards));
+    saveBtn.addEventListener("click", () => salvarAlteracoes(saveBtn, isCurrentView));
     cardsListContainer.appendChild(saveBtn);
   } catch (err) {
     console.error("Erro ao listar/editar cards:", err);
@@ -328,80 +328,53 @@ async function abrirEditorCard(card, cardDiv) {
 
 // Função: Salvar alterações (visibilidade, ordem e badges)
 
-async function salvarAlteracoes(originalCards) {
+async function salvarAlteracoes(saveBtn, isCurrentView) {
+  saveBtn.disabled = true;
+  const wrappers = [...cardsListContainer.querySelectorAll(".card-wrapper")];
+  wrappers.forEach(wrapper => { wrapper.inert = true; });
   try {
+    const cards = [];
+    const deleted = [];
 
-    const cardWrappersMarkedForDelete = Array.from(cardsListContainer.querySelectorAll(".card-wrapper[data-marked-for-delete='true']"));
-
-    for (const wrapper of cardWrappersMarkedForDelete) {
-      const cardDiv = wrapper.querySelector(".reorganizar-card");
-      const file = cardDiv.dataset.file;
-
-      try {
-        const resp = await fetch(`/admin/delete_map_story/${file}`, {
-          method: "DELETE",
-          headers: { "X-Card-Delete-Confirmed": "true" },
+    for (const wrapper of wrappers) {
+      const card = wrapper.querySelector(".reorganizar-card");
+      if (wrapper.dataset.markedForDelete === "true") {
+        deleted.push(card.dataset.file);
+      } else {
+        cards.push({
+          file: card.dataset.file,
+          visible: card.dataset.visible === "true",
+          is_new: card.querySelector(".new-badge-toggle").classList.contains("active"),
         });
-        const data = await resp.json();
-        if (data.success) {
-          wrapper.remove();
-          showQuickWarning(`Card ${data.card_name} removido!`, "success");
-        } else {
-          showQuickWarning(`Erro ao remover card: ${data.error}`, "error");
-        }
-      } catch (err) {
-        console.error("Erro ao remover card:", err);
-        showQuickWarning("Erro ao remover card!", "error");
       }
     }
 
-    const cardDivs = Array.from(cardsListContainer.querySelectorAll(".reorganizar-card:not([data-marked-for-delete])"));
+    const headers = { "Content-Type": "application/json" };
+    if (deleted.length) headers["X-Card-Delete-Confirmed"] = "true";
 
-    const cardsData = cardDivs.map((cardDiv) => {
-      const file = cardDiv.dataset.file;
-      const originalCard = originalCards.find(c => c.file === file);
-      const badgeBtn = cardDiv.querySelector(".new-badge-toggle");
-
-      return {
-        file: file,
-        visible: cardDiv.dataset.visible === "true",
-        is_new: badgeBtn ? badgeBtn.classList.contains("active") : (originalCard?.is_new || false),
-        description: originalCard?.description || ""
-      };
-    });
-
-    // Salvar ordem e visibilidade
-    const resOrder = await fetch("/admin/save_cards_order", {
+    const response = await fetch("/admin/save_cards_order", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(cardsData.map(c => ({ file: c.file, visible: c.visible }))),
+      headers,
+      body: JSON.stringify({ cards, deleted }),
     });
-
-    const dataOrder = await resOrder.json();
-    if (!dataOrder.success) {
-      showQuickWarning("Erro ao salvar ordem e visibilidade!", "error");
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      showQuickWarning(result.error || "Não foi possível salvar os Cards.", "error");
       return;
     }
 
-    for (const card of cardsData) {
-      const originalCard = originalCards.find(c => c.file === card.file);
-      if (card.is_new !== (originalCard?.is_new || false)) {
-        try {
-          await fetch(`/admin/toggle_card_new/${card.file}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ is_new: card.is_new }),
-          });
-        } catch (err) {
-          console.error(`Erro ao salvar badge para ${card.file}:`, err);
-        }
-      }
-    }
-
-    showQuickWarning("Alterações salvas com sucesso!", "success");
-  } catch (err) {
-    console.error("Erro ao salvar alterações:", err);
+    const names = result.deleted_titles || [];
+    showQuickWarning(
+      names.length ? `Alterações salvas. Cards removidos: ${names.join(", ")}.` : "Alterações salvas com sucesso!",
+      "success",
+    );
+    if (isCurrentView()) await editarCards();
+  } catch (error) {
+    console.error("Erro ao salvar alterações:", error);
     showQuickWarning("Erro de rede ao salvar!", "error");
+  } finally {
+    wrappers.forEach(wrapper => { wrapper.inert = false; });
+    saveBtn.disabled = false;
   }
 }
 

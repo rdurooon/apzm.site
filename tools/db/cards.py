@@ -36,13 +36,30 @@ def insert_card(file_name, title, description):
     return True
 
 
-def delete_card(file_name):
+def delete_card(file_name, *, return_assets=False):
     db = get_db()
-    result = db.execute("DELETE FROM cards WHERE file = ?", (file_name,))
-    if result.rowcount != 1:
-        return False
-    db.commit()
-    return True
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        removed = _delete_card(db, file_name)
+    return removed if return_assets else removed is not None
+
+
+def _delete_card(db, file_name):
+    assets = db.execute(
+        "SELECT c.file, c.title, s.hero_image, s.draft_hero_image, p.stored_filename AS pdf_filename "
+        "FROM cards c LEFT JOIN stories s ON s.card_file = c.file "
+        "LEFT JOIN story_pdfs p ON p.card_file = c.file WHERE c.file = ?",
+        (file_name,),
+    ).fetchone()
+    if assets is None:
+        return None
+    db.execute("DELETE FROM cards WHERE file = ?", (file_name,))
+    db.execute(
+        "UPDATE news SET button_text = NULL, button_type = NULL, button_target = NULL, button_url = NULL "
+        "WHERE button_type = 'card' AND COALESCE(NULLIF(button_target, ''), button_url) = ?",
+        (file_name,),
+    )
+    return dict(assets)
 
 
 def update_card(file_name, title=None, description=None, visible=None, is_new=None, new_since=None, sort_order=None):
@@ -77,7 +94,7 @@ def update_card(file_name, title=None, description=None, visible=None, is_new=No
     return True
 
 
-def update_cards_order(cards_data):
+def update_cards_order(cards_data, *, deleted_files=()):
     db = get_db()
     if not isinstance(cards_data, list):
         raise ValueError("A lista de Cards é inválida.")
@@ -94,34 +111,36 @@ def update_cards_order(cards_data):
         if file_name in files:
             raise ValueError("A lista contém Cards duplicados.")
         files.add(file_name)
-        entries.append((file_name, visible))
+        is_new = card.get("is_new")
+        if "is_new" in card and type(is_new) is not bool:
+            raise ValueError("O selo Novo deve ser verdadeiro ou falso.")
+        entries.append((file_name, visible, is_new))
 
-    existing_files = {row[0] for row in db.execute("SELECT file FROM cards").fetchall()}
-    if files != existing_files:
-        raise ValueError("A lista deve conter exatamente os Cards existentes.")
+    deleting = set(deleted_files)
+    if len(deleting) != len(deleted_files) or deleting & files:
+        raise ValueError("A lista de exclusões contém Cards duplicados ou mantidos.")
+    now = datetime.now(pytz.timezone("America/Sao_Paulo")).isoformat()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        existing_files = {row[0] for row in db.execute("SELECT file FROM cards")}
+        if files | deleting != existing_files:
+            raise ValueError("A lista deve conter exatamente os Cards existentes.")
 
-    db.execute("SAVEPOINT cards_order_update")
-    try:
-        for index, (file_name, visible) in enumerate(entries):
-            result = db.execute(
+        removed = []
+        for file_name in deleted_files:
+            removed.append(_delete_card(db, file_name))
+
+        for index, (file_name, visible, is_new) in enumerate(entries):
+            db.execute(
                 "UPDATE cards SET visible = ?, sort_order = ? WHERE file = ?",
-                (1 if visible else 0, index, file_name),
+                (int(visible), index, file_name),
             )
-            if result.rowcount != 1:
-                raise ValueError(f"Card não encontrado: {file_name}")
-        db.execute("RELEASE SAVEPOINT cards_order_update")
-    except Exception:
-        db.execute("ROLLBACK TO SAVEPOINT cards_order_update")
-        db.execute("RELEASE SAVEPOINT cards_order_update")
-        db.rollback()
-        raise
-
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        raise
-    return True
+            if is_new is not None:
+                db.execute(
+                    "UPDATE cards SET is_new = ?, new_since = ? WHERE file = ? AND is_new <> ?",
+                    (int(is_new), now if is_new else None, file_name, int(is_new)),
+                )
+    return removed if deleted_files else True
 
 
 def get_card_links(*, public_only=False):

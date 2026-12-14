@@ -19,6 +19,7 @@ class PublicStoryTests(TestCase):
         for override in (
             patch.object(db, "DATABASE_PATH", str(Path(scratch) / "stories.db")),
             patch("routes.home.STORY_PDF_DIR", scratch),
+            patch("routes.home.CARDS_FOLDER", scratch),
         ):
             override.start()
             self.addCleanup(override.stop)
@@ -30,6 +31,7 @@ class PublicStoryTests(TestCase):
         self.app.context_processor(lambda: {"csrf_token": get_csrf_token})
         self.client = self.app.test_client()
         self.card = "test.png"
+        self.card_image = Path(scratch) / self.card
         with self.app.app_context():
             db.insert_card(self.card, "Story", "Description")
             filename = "a" * 32 + ".pdf"
@@ -94,3 +96,19 @@ class PublicStoryTests(TestCase):
             connection.commit()
             db.init_db()
         self.assert_not_public()
+
+    def test_home_shows_empty_messages_only_for_empty_sections(self):
+        self.card_image.touch()
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertNotIn("Nenhum card disponível.", home)
+        self.assertIn("Nenhum parceiro disponível.", home)
+
+        with self.app.app_context():
+            db.update_card(self.card, visible=False)
+            db.save_partner(
+                "example", dict(nome="Parceiro de teste", descricao="", site="", instagram="", twitter="", discord=""),
+                dict(logo_image=None, background_image=None), create=True,
+            )
+        home = self.client.get("/").get_data(as_text=True)
+        self.assertIn("Nenhum card disponível.", home)
+        self.assertNotIn("Nenhum parceiro disponível.", home)

@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS stories (
     draft_content TEXT,
     published_content TEXT,
     hero_image TEXT,
+    draft_hero_image TEXT,
     status TEXT NOT NULL DEFAULT 'published',
     scheduled_at DATETIME,
     updated_at DATETIME,

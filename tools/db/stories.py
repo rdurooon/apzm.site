@@ -34,6 +34,7 @@ def _maybe_publish_scheduled_story(db, story):
     next_content = story["draft_content"] if story["draft_content"] is not None else story["content"]
     db.execute(
         "UPDATE stories SET content = ?, published_content = ?, draft_content = NULL, "
+        "hero_image = COALESCE(draft_hero_image, hero_image), draft_hero_image = NULL, "
         "status = 'published', scheduled_at = NULL, updated_at = ? "
         "WHERE card_file = ? AND status = 'scheduled' AND scheduled_at = ? AND updated_at IS ?",
         (next_content, next_content, now_str(), story["card_file"], story["scheduled_at"], story["updated_at"]),
@@ -53,6 +54,7 @@ def _get_story_view(db, row, *, public_view):
         story["content"] = story["published_content"]
     elif story["draft_content"] is not None:
         story["content"] = story["draft_content"]
+        story["hero_image"] = story["draft_hero_image"] or story["hero_image"]
     return story
 
 
@@ -147,7 +149,8 @@ def save_story(card_file, slug, content, hero_image=None, action="publish", sche
     published_content = existing_story.get("published_content")
     if published_content is None:
         published_content = existing_story.get("content") or ""
-    hero_image_value = hero_image or existing_story.get("hero_image") or ""
+    published_hero = existing_story.get("hero_image")
+    editing_hero = hero_image or existing_story.get("draft_hero_image")
     status = "published"
     schedule_value = None
 
@@ -158,15 +161,18 @@ def save_story(card_file, slug, content, hero_image=None, action="publish", sche
         schedule_value = scheduled_at
     else:
         published_content = public_content
+        published_hero = editing_hero or published_hero
 
     draft_content = public_content if action in {"draft", "scheduled"} else None
     result = db.execute(
-        "INSERT INTO stories (card_file, slug, content, draft_content, published_content, hero_image, status, scheduled_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
+        "INSERT INTO stories (card_file, slug, content, draft_content, published_content, hero_image, draft_hero_image, status, scheduled_at, updated_at) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(card_file) DO UPDATE SET slug = excluded.slug, content = excluded.content, "
         "draft_content = excluded.draft_content, published_content = excluded.published_content, "
-        "hero_image = excluded.hero_image, status = excluded.status, scheduled_at = excluded.scheduled_at, updated_at = excluded.updated_at",
-        (card_file, slug, public_content, draft_content, published_content, hero_image_value, status, schedule_value, now),
+        "hero_image = excluded.hero_image, draft_hero_image = excluded.draft_hero_image, "
+        "status = excluded.status, scheduled_at = excluded.scheduled_at, updated_at = excluded.updated_at",
+        (card_file, slug, public_content, draft_content, published_content, published_hero,
+         editing_hero if draft_content is not None else None, status, schedule_value, now),
     )
     if result.rowcount != 1:
         return False
@@ -183,10 +189,14 @@ def undo_story_changes(card_file):
     restored_content = story.get("published_content")
     if restored_content is None:
         restored_content = story.get("content") or ""
-    result = db.execute(
-        "UPDATE stories SET content = ?, draft_content = NULL, published_content = ?, status = 'published', scheduled_at = NULL, updated_at = ? WHERE card_file = ?",
-        (restored_content, restored_content, now_str(), card_file)
-    )
+    if restored_content.strip():
+        result = db.execute(
+            "UPDATE stories SET content = ?, draft_content = NULL, draft_hero_image = NULL, "
+            "status = 'published', scheduled_at = NULL, updated_at = ? WHERE card_file = ?",
+            (restored_content, now_str(), card_file),
+        )
+    else:
+        result = db.execute("DELETE FROM stories WHERE card_file = ?", (card_file,))
     if result.rowcount != 1:
         return False
     db.commit()

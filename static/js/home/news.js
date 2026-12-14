@@ -12,19 +12,23 @@ let newsShown = 0;
 let newsRequest;
 
 function ensureNewsLoaded() {
-  newsRequest ||= loadNews();
+  newsRequest ||= loadNews().finally(() => { newsRequest = undefined; });
   return newsRequest;
 }
 
 async function loadNews() {
   try {
     const res = await fetch("/api/news.json", { cache: "no-store" });
+    if (!res.ok) throw new Error(`Falha ao carregar notícias: ${res.status}`);
     const data = await res.json();
-    newsAll = sortNewsNewestFirst(Array.isArray(data) ? data : []);
+    if (!Array.isArray(data)) throw new Error("Resposta de notícias inválida.");
+    newsAll = sortNewsNewestFirst(data);
+    renderNewsPage(true);
+    hydrateNewsImages();
   } catch (err) {
+    newsList.innerHTML = '<div class="news-item news-empty"><p>Não foi possível carregar as notícias.</p><button type="button" class="news-load-more" id="news-retry">Tentar novamente</button></div>';
     console.error("Erro ao carregar notícias:", err);
   }
-  renderNewsPage(true);
 }
 
 function hydrateNewsImages() {
@@ -211,6 +215,10 @@ function handleNewsAction(type, target) {
 // ✅ UM listener só (evita duplicar evento a cada render)
 if (newsList) {
   newsList.addEventListener("click", (e) => {
+    if (e.target.closest("#news-retry")) {
+      ensureNewsLoaded();
+      return;
+    }
     const loadMoreBtn = e.target.closest("#news-load-more");
     if (loadMoreBtn) {
       renderNewsPage(false);

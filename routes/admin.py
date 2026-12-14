@@ -1,3 +1,4 @@
+from calendar import monthrange
 from datetime import datetime
 import pytz
 import os
@@ -10,6 +11,7 @@ from flask import render_template, jsonify, request, current_app, redirect, url_
 from PIL import Image
 from pypdf import PdfReader
 from uuid import uuid4
+from urllib.parse import urlsplit
 from .admin_blueprint import admin_bp
 from .register import promote_user, demote_user, delete_user
 from tools.decorators import admin_required
@@ -390,8 +392,9 @@ def edit_card(filename):
             protected_filenames.add(os.path.basename(title_path))
         placeholders = ", ".join("?" for _ in protected_filenames)
         shared_story_image = db_get_connection().execute(
-            f"SELECT 1 FROM stories WHERE hero_image IN ({placeholders}) LIMIT 1",
-            tuple(protected_filenames),
+            f"SELECT 1 FROM stories WHERE hero_image IN ({placeholders}) "
+            f"OR draft_hero_image IN ({placeholders}) LIMIT 1",
+            (*protected_filenames, *protected_filenames),
         ).fetchone()
         if shared_story_image:
             return jsonify({"success": False, "error": "A imagem do título também é usada por uma história e não pode ser substituída com segurança."}), 409
@@ -496,57 +499,49 @@ def add_map_story():
 
 
 # =========================== REMOVER MAPA/HISTÓRIA ===========================
+def _remove_card_files(card):
+    filename = card["file"]
+    base_name = os.path.splitext(filename)[0]
+    db = db_get_connection()
+    title_shared = any(
+        os.path.splitext(row["file"])[0] == base_name
+        for row in db.execute("SELECT file FROM cards")
+    )
+    paths = [os.path.join(CARD_DIR, filename)]
+    if not title_shared:
+        paths.extend(
+            os.path.join(TITLE_DIR, base_name + extension)
+            for extension in CARD_IMAGE_FORMATS
+        )
+    for cover in {card.get("hero_image"), card.get("draft_hero_image")}:
+        if is_safe_stored_filename(cover) and not db.execute(
+            "SELECT 1 FROM stories WHERE hero_image = ? OR draft_hero_image = ?", (cover, cover)
+        ).fetchone():
+            paths.append(os.path.join(COVER_DIR, cover))
+    if is_safe_stored_filename(card.get("pdf_filename")):
+        paths.append(os.path.join(STORY_PDF_DIR, card["pdf_filename"]))
+
+    for path in paths:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError:
+            current_app.logger.exception("Falha ao remover arquivo do Card: %s", path)
+
+
 @admin_bp.route("/admin/delete_map_story/<filename>", methods=["DELETE"])
 @admin_required
 def delete_map_story(filename):
-    try:
-        if request.headers.get("X-Card-Delete-Confirmed") != "true":
-            return jsonify({"success": False, "error": "Confirme a remoção do Card."}), 400
-        if not is_safe_stored_filename(filename):
-            return jsonify({"success": False, "error": "Card inválido"}), 400
-
-        # pegar story associado antes de remover o card para poder limpar arquivos (hero_image)
-        story = get_story_by_card_file(filename)
-        story_pdf = db_get_story_pdf(filename)
-
-        deleted = db_delete_card(filename)
-        if not deleted:
-            return jsonify({"success": False, "error": "Card não encontrado"})
-
-        # remover imagens do card e do título
-        card_path = os.path.join(CARD_DIR, filename)
-        if os.path.exists(card_path):
-            os.remove(card_path)
-
-        base_name = os.path.splitext(filename)[0]
-        for f in os.listdir(TITLE_DIR):
-            if os.path.splitext(f)[0] == base_name:
-                try:
-                    os.remove(os.path.join(TITLE_DIR, f))
-                except Exception:
-                    pass
-
-        # remover imagem de capa/hero da história, se existir
-        if story and story.get("hero_image"):
-            hero_file = story.get("hero_image")
-            hero_path = os.path.join(COVER_DIR, hero_file) if is_safe_stored_filename(hero_file) else None
-            if hero_path and os.path.exists(hero_path):
-                try:
-                    os.remove(hero_path)
-                except Exception:
-                    pass
-
-        if story_pdf:
-            pdf_path = os.path.join(STORY_PDF_DIR, story_pdf["stored_filename"])
-            if os.path.isfile(pdf_path):
-                try:
-                    os.remove(pdf_path)
-                except Exception:
-                    pass
-
-        return jsonify({"success": True, "card_name": base_name.capitalize()})
-    except Exception as e:
-        return jsonify({"success": False, "error": str(e)})
+    if request.headers.get("X-Card-Delete-Confirmed") != "true":
+        return jsonify({"success": False, "error": "Confirme a remoção do Card."}), 400
+    if not is_safe_stored_filename(filename):
+        return jsonify({"success": False, "error": "Card inválido."}), 400
+    card = db_delete_card(filename, return_assets=True)
+    if card is None:
+        return jsonify({"success": False, "error": "Card não encontrado."}), 404
+    _remove_card_files(card)
+    return jsonify({"success": True, "card_name": card["title"]})
 
 
 # =========================== SALVAR ORDEM + VISIBILIDADE ===========================
@@ -554,11 +549,22 @@ def delete_map_story(filename):
 @admin_required
 def save_cards_order():
     try:
-        new_cards = request.get_json(silent=True)
-        if not isinstance(new_cards, list):
-            return jsonify({"success": False, "error": "Formato inválido"}), 400
-
-        db_update_cards_order(new_cards)
+        payload = request.get_json(silent=True)
+        if isinstance(payload, dict):
+            deleted = payload.get("deleted", [])
+            if not isinstance(deleted, list) or not all(
+                isinstance(file, str) and is_safe_stored_filename(file) for file in deleted
+            ):
+                return jsonify({"success": False, "error": "Lista de exclusões inválida."}), 400
+            if deleted and request.headers.get("X-Card-Delete-Confirmed") != "true":
+                return jsonify({"success": False, "error": "Confirme a remoção dos Cards."}), 400
+            removed = db_update_cards_order(payload.get("cards"), deleted_files=deleted)
+            if deleted:
+                for card in removed:
+                    _remove_card_files(card)
+                return jsonify({"success": True, "deleted_titles": [card["title"] for card in removed]})
+        else:
+            db_update_cards_order(payload)
         return jsonify({"success": True})
     except ValueError as e:
         return jsonify({"success": False, "error": str(e)}), 400
@@ -589,8 +595,18 @@ def save_card_links(filename):
     data = request.get_json(silent=True)
     if not isinstance(data, dict) or not isinstance(data.get("mapa", ""), str):
         return jsonify({"success": False, "error": "Formato inválido."}), 400
+    mapa = data.get("mapa", "").strip()
+    if mapa:
+        try:
+            url = urlsplit(mapa)
+            valid = url.scheme in ("http", "https") and url.hostname and not any(c.isspace() for c in mapa)
+            url.port
+        except ValueError:
+            valid = False
+        if not valid:
+            return jsonify({"success": False, "error": "Informe um link HTTP ou HTTPS completo."}), 400
     try:
-        if not db_save_card_links(filename, data.get("mapa", "")):
+        if not db_save_card_links(filename, mapa):
             return jsonify({"success": False, "error": "Card não encontrado."}), 404
     except Exception:
         current_app.logger.exception("Falha ao salvar link do Card")
@@ -640,7 +656,16 @@ def save_story(filename):
         return jsonify({"success": False, "error": "Data de publicação inválida."}), 400
     if action == "scheduled":
         try:
-            datetime.fromisoformat(scheduled_at)
+            tz = pytz.timezone("America/Sao_Paulo")
+            now = datetime.now(tz)
+            scheduled = datetime.fromisoformat(scheduled_at)
+            scheduled = tz.localize(scheduled) if scheduled.tzinfo is None else scheduled.astimezone(tz)
+            last_day = now.date().replace(
+                year=now.year + 1,
+                day=min(now.day, monthrange(now.year + 1, now.month)[1]),
+            )
+            if scheduled <= now or scheduled.date() > last_day:
+                return jsonify({"success": False, "error": "Escolha um horário futuro dentro de um ano."}), 400
         except ValueError:
             return jsonify({"success": False, "error": "Data de publicação inválida."}), 400
 
@@ -670,8 +695,6 @@ def save_story(filename):
         save_internal_upload(COVER_DIR, hero_filename, hero_upload[1])
         new_hero_path = os.path.join(COVER_DIR, hero_filename)
         hero_image = hero_filename
-    elif existing_story and existing_story.get("hero_image"):
-        hero_image = existing_story.get("hero_image")
 
     try:
         if not db_save_story(filename, slug, content, hero_image, action=action, scheduled_at=scheduled_at or None):

@@ -143,7 +143,7 @@
         <!-- Barra de ordenação -->
         <div class="cards-sort-bar">
             <label for="sort-select">Ordenar por:</label>
-            <select id="sort-select">
+            <select id="sort-select"{% if not cards %} disabled{% endif %}>
                 <option value="default">Padrão</option>
                 <option value="recent">Mais recente</option>
                 <option value="az">Nome (A–Z)</option>
@@ -156,6 +156,8 @@
             {% for card in cards %}
                 <div 
                     class="card" 
+                    role="button"
+                    tabindex="0"
                     data-file="{{ card.file }}"
                     data-title-image="{{ card.title_image or '' }}"
                     data-title="{{ card.title | e }}"
@@ -170,6 +172,8 @@
                         alt="{{ card.title }}" 
                     />
                 </div>
+            {% else %}
+                <p>Nenhum card disponível.</p>
             {% endfor %}
         </div>
     </main>
@@ -177,7 +181,7 @@
     <!-- ==================== POPUP DE CARD ==================== -->
     <div class="popup-overlay" id="popup-overlay">
         <div class="popup" id="popup">
-            <span class="popup-close" id="popup-close">&times;</span>
+            <span class="popup-close" id="popup-close" role="button" tabindex="0" aria-label="Fechar detalhes">&times;</span>
             
             <!-- Imagem do card -->
             <img src="" alt="Card Detalhe" id="popup-image" />
@@ -490,6 +494,8 @@
                         />
                     </div>
                 </div>
+            {% else %}
+                <p>Nenhum parceiro disponível.</p>
             {% endfor %}
         </div>
         
@@ -581,40 +587,40 @@
             <h2>FAQ - Perguntas Frequentes</h2>
 
             <h3>1 - O que é Amapá Zombies?</h3>
-            <p>Amapá Zombies é um projeto que une elementos do CoD Zombies com o estado do Amapá, trazendo histórias contando a narrativa da história completa do projeto e com mapas dentro do Minecraft para a imersão do jogador na história.</p>
+            <p>É um projeto gratuito que reúne histórias ambientadas no Amapá e mapas para Minecraft Java Edition, inspirados no modo Zombies de Call of Duty.</p>
 
-            <h3>2 - Como faço para baixar um conteúdo?</h3>
-            <p>Ao acessar o site, existem cards dos mapas/histórias. Selecione aquele que lhe interessar e clique em "Ler história" para baixar um arquivo PDF referente àquela história e/ou "Baixar mapa" para baixar o mapa referente a ela.</p>
+            <h3>2 - Como leio uma história ou baixo seu PDF?</h3>
+            <p>Abra um card e escolha “Ler história” para acessar a leitura no site. Use o sumário quando a história tiver capítulos. Se houver um PDF disponível, a página de leitura também oferece a opção de baixá-lo.</p>
 
-            <h3>3 - O conteúdo do projeto é pago?</h3>
-            <p>Não. Todo conteúdo do projeto Amapá Zombies é gratuito para o público. Você pode baixar uma história ou mapa de forma gratuita através desse site.</p>
+            <h3>3 - Como baixo e jogo um mapa?</h3>
+            <p>Abra o card e escolha “Baixar mapa” quando houver um link disponível. Consulte a descrição para saber a versão compatível do Minecraft Java Edition e as instruções específicas do mapa.</p>
 
-            <h3>4 - Quais versões do Minecraft são suportadas?</h3>
-            <p>Os mapas do projeto são feitos para versões específicas do Minecraft Java Edition. Sempre confira a descrição do mapa antes de baixar para garantir compatibilidade.</p>
+            <h3>4 - Posso jogar com meus amigos?</h3>
+            <p>Confira as instruções do mapa. Para jogar em multiplayer, use um servidor com a versão do Minecraft indicada e siga a configuração recomendada para aquele mapa.</p>
 
-            <h3>5 - Posso jogar com meus amigos?</h3>
-            <p>Sim. Os mapas podem ser jogados em modo multiplayer, desde que configurados em um servidor compatível com a versão do mapa.</p>
+            <h3>5 - Preciso de uma conta?</h3>
+            <p>Você pode ler histórias, consultar notícias e acessar os downloads sem cadastro. Entre na sua conta para comentar ou curtir. O site guarda um comentário por usuário em cada card, e enviar outro substitui o anterior.</p>
 
-            <h3>6 - Posso redistribuir o conteúdo do projeto?</h3>
-            <p>É estritamente proibido a redistribuição do conteúdo oferecido pelo projeto. Todo conteúdo deve vir de fontes confiáveis ligadas ao projeto (redes sociais, parceiras, etc.).</p>
+            <h3>6 - Como recupero ou gerencio minha conta?</h3>
+            <p>Use “Esqueceu sua senha?” na tela de login para solicitar um link de redefinição por e-mail. Em “Sua conta”, você pode alterar o nome de usuário ou excluir a conta. Após trocar o nome, aguarde 14 dias para fazer outra troca.</p>
 
-            <h3>7 - Posso divulgar o projeto?</h3>
-            <p>Você tem a liberdade de compartilhar o projeto Amapá Zombies para qualquer pessoa, desde que não haja spam ou uso indevido de nossa imagem.</p>
+            <h3>7 - Quais dados da conta ficam salvos?</h3>
+            <p>O site guarda seu nome de usuário, e-mail, hash da senha, confirmação de idade e dados de uso como comentários e curtidas. O e-mail é armazenado de forma criptografada. Seu nome de usuário aparece junto aos comentários públicos.</p>
 
-            <h3>8 - Preciso criar uma conta para comentar?</h3>
-            <p>Sim. É necessário que você tenha uma conta e esteja logado na mesma para realizar a ação de comentar e/ou curtir um mapa/história.</p>
+            <h3>8 - Onde acompanho novos mapas e histórias?</h3>
+            <p>Abra “Notícias” no menu do site para ver anúncios e atualizações. Os links das redes oficiais e dos parceiros ficam na página inicial.</p>
 
-            <h3>9 - É seguro inserir meus dados?</h3>
-            <p>Os únicos dados salvos são seu nome de usuário, email e senha. Todos criptografados e armazenados fora do site. Apenas não insira dados sensíveis em seu nome de usuário ou senha.</p>
+            <h3>9 - Posso divulgar o projeto?</h3>
+            <p>Você pode compartilhar links do site e dos canais oficiais. Divulgue de forma responsável e respeite a identidade do projeto.</p>
 
-            <h3>10 - Terei suporte caso encontre algum erro?</h3>
-            <p>Sim. Você pode relatar erros ou bugs através de nossas redes sociais ou pela aba de contato no site. Tentaremos corrigir os problemas o mais rápido possível.</p>
+            <h3>10 - Posso republicar mapas, PDFs ou outros arquivos?</h3>
+            <p>Peça autorização à equipe antes de redistribuir o conteúdo. Para indicar um mapa ou história a alguém, compartilhe o link oficial.</p>
 
-            <h3>11 - O projeto recebe atualizações?</h3>
-            <p>Sim. Novas histórias e mapas são lançados ao longo do tempo. Fique atento às novidades no site e em nossas redes sociais.</p>
+            <h3>11 - Como relato um problema?</h3>
+            <p>Use “Envie-nos um feedback!” no rodapé ou entre em contato pelas redes oficiais. Informe qual card ou página você estava usando, o que tentou fazer e o que apareceu na tela.</p>
 
             <h3>12 - Como posso apoiar o projeto?</h3>
-            <p>Você pode ajudar divulgando o projeto, dando feedback sobre as histórias e mapas, e acompanhando nossas redes sociais. Todo apoio da comunidade é bem-vindo.</p>
+            <p>Compartilhe os links oficiais, envie feedback sobre histórias e mapas e acompanhe as novidades do Amapá Zombies.</p>
         </div>
     </div>
 

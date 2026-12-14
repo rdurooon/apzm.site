@@ -1,10 +1,12 @@
 import { showLogin } from "./auth.js";
 import { LOGGED_USER, updateCommentInterface } from "./session.js";
-import { escapeHtml, showQuickWarning, updateScrollLock } from "./ui.js";
+import { escapeHtml, isValidUrl, showQuickWarning, updateScrollLock } from "./ui.js";
 import { isCommentClean } from "../credentials.js";
+import { waitForMotion } from "../motion.js";
 
 let cardLinks = {};
 let currentCardFile = null;
+let popupTrigger = null;
 let cardDataRequest;
 let likesReadVersion = 0;
 const popupOverlay = document.getElementById("popup-overlay");
@@ -38,10 +40,11 @@ function loadLikes(fileName) {
     });
 }
 
-function openPopup(cardImgSrc, titleImgSrc, description, cardFileName) {
+function openPopup(cardImgSrc, titleImgSrc, description, cardFileName, trigger) {
   cardDataRequest?.abort();
   cardDataRequest = new AbortController();
   currentCardFile = cardFileName;
+  popupTrigger = trigger;
   likeCount.textContent = "–";
   btnLike.disabled = false;
   btnLike.classList.remove("liked");
@@ -63,6 +66,10 @@ function openPopup(cardImgSrc, titleImgSrc, description, cardFileName) {
 
   popupDescription.innerHTML = TextFormatter.formatTextToHtml(description || "");
   popupOverlay.classList.add("show");
+  const request = cardDataRequest;
+  waitForMotion(popupOverlay).then(() => {
+    if (!request.signal.aborted && popupOverlay.classList.contains("show")) popupClose.focus();
+  });
   updateScrollLock();
   updateCommentInterface();
   loadComments(cardFileName);
@@ -71,6 +78,12 @@ function openPopup(cardImgSrc, titleImgSrc, description, cardFileName) {
 }
 
 cards.forEach((card) => {
+  card.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      if (!event.repeat) card.click();
+    }
+  });
   card.addEventListener("click", () => {
     const img = card.querySelector("img");
     const cardImgSrc = img?.src || "";
@@ -78,7 +91,7 @@ cards.forEach((card) => {
     const titleImgSrc = card.dataset.titleImage;
     const description = card.dataset.description;
 
-    openPopup(cardImgSrc, titleImgSrc, description, cardFileName);
+    openPopup(cardImgSrc, titleImgSrc, description, cardFileName, card);
   });
 });
 
@@ -87,9 +100,19 @@ function closePopup() {
   currentCardFile = null;
   popupOverlay.classList.remove("show");
   updateScrollLock();
+  popupTrigger?.focus();
 }
 
 popupClose.addEventListener("click", closePopup);
+popupClose.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    closePopup();
+  }
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && popupOverlay.classList.contains("show")) closePopup();
+});
 popupOverlay.addEventListener("click", (e) => {
   if (e.target === popupOverlay) closePopup();
 });
@@ -99,8 +122,8 @@ const btnReadStory = document.getElementById("btn-read-story");
 function setPopupLinks(fileName) {
   const links = cardLinks[fileName];
 
-  if (links?.mapa) {
-    btnDownloadMap.onclick = () => window.open(links.mapa, "_blank");
+  if (links?.mapa && /^https?:\/\//i.test(links.mapa) && isValidUrl(links.mapa)) {
+    btnDownloadMap.onclick = () => window.open(links.mapa, "_blank", "noopener,noreferrer");
     btnDownloadMap.classList.remove("disabled");
   } else {
     btnDownloadMap.onclick = null;

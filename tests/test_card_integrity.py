@@ -2,7 +2,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from io import BytesIO
 from pathlib import Path
 from unittest.mock import patch
@@ -592,6 +592,84 @@ class CardIntegrityTests(unittest.TestCase):
         self.assertEqual(final_story["status"], "published")
         self.assertEqual(card["title"], "Título legível")
         self.assertEqual(card["description"], description)
+
+
+    def test_cards_batch_rolls_back_deletion_visibility_and_news_if_badge_write_fails(self):
+        self.add_card("kept.png", "Mantido", "Descrição")
+        self.add_card("removed.png", "Nome do card removido", "Descrição")
+        with self.app.app_context():
+            news = db.insert_news("Notícia", "", "Texto", "image.png", {
+                "text": "Abrir", "type": "card", "target": "removed.png",
+            })
+            conn = db.get_db()
+            conn.execute("""
+                CREATE TRIGGER fail_badge BEFORE UPDATE OF is_new ON cards
+                BEGIN SELECT RAISE(ABORT, 'forced badge failure'); END
+            """)
+
+        endpoint = "/admin/save_cards_order"
+        payload = {
+            "cards": [{"file": "kept.png", "visible": False, "is_new": True}],
+            "deleted": ["removed.png"],
+        }
+        headers = {"X-CSRF-Token": "valid-test-token", "X-Card-Delete-Confirmed": "true"}
+        self.assertEqual(self.client.post(endpoint, json=payload, headers=headers).status_code, 500)
+        with self.app.app_context():
+            self.assertEqual(db.get_card_by_file("kept.png")["visible"], 1)
+            self.assertEqual(db.get_card_by_file("kept.png")["is_new"], 0)
+            self.assertIsNotNone(db.get_card_by_file("removed.png"))
+            self.assertEqual(db.get_news_item(news)["button"]["target"], "removed.png")
+            db.get_db().execute("DROP TRIGGER fail_badge")
+
+        result = self.client.post(endpoint, json=payload, headers=headers)
+        self.assertEqual(result.json["deleted_titles"], ["Nome do card removido"])
+        with self.app.app_context():
+            card = db.get_card_by_file("kept.png")
+            self.assertEqual((card["visible"], card["is_new"]), (0, 1))
+            self.assertIsNotNone(card["new_since"])
+            self.assertIsNone(db.get_card_by_file("removed.png"))
+            self.assertIsNone(db.get_news_item(news)["button"])
+            db.update_news(news, "Notícia", "", "Texto", "image.png", {
+                "text": "Abrir", "type": "card", "target": "removed.png",
+            })
+            self.assertIsNone(db.get_news_item(news)["button"])
+
+    def test_map_link_rejects_relative_urls_and_preserves_saved_link(self):
+        self.add_card("map.png", "Mapa", "")
+        url = "/admin/save_card_links/map.png"
+        headers = {"X-CSRF-Token": "valid-test-token"}
+        valid = "https://example.com/download"
+        self.assertEqual(self.client.post(url, json={"mapa": valid}, headers=headers).status_code, 200)
+        for invalid in ("files/map.zip", "https://", "https://example.com:wrong", "mailto:example.com"):
+            with self.subTest(invalid=invalid):
+                self.assertEqual(self.client.post(url, json={"mapa": invalid}, headers=headers).status_code, 400)
+        self.assertEqual(self.client.get("/api/links.json").json["map.png"]["mapa"], valid)
+        self.assertEqual(self.client.post(url, json={"mapa": ""}, headers=headers).status_code, 200)
+
+    def test_schedule_rejects_past_dates_and_dates_beyond_one_year(self):
+        self.add_card("agenda.png", "Agenda", "")
+        now = datetime.now(timezone.utc)
+        for offset, expected in ((-1, 400), (1, 200), (367, 400)):
+            with self.subTest(offset=offset):
+                result = self.client.post(
+                    "/admin/save_story/agenda.png",
+                    json={"content": "História", "action": "scheduled",
+                          "scheduled_at": (now + timedelta(days=offset)).isoformat()},
+                    headers={"X-CSRF-Token": "valid-test-token"},
+                )
+                self.assertEqual(result.status_code, expected)
+
+    def test_renaming_user_moves_comments_and_likes_for_account_deletion(self):
+        self.add_card("activity.png", "Mapa", "")
+        with self.app.app_context():
+            db.add_or_update_comment("activity.png", "Member", "Comentário")
+            db.toggle_like_card("activity.png", "Member")
+            self.assertTrue(db.update_username("Member", "Renamed")[0])
+            self.assertEqual(db.get_comments_for_card("activity.png"), {"Renamed": "Comentário"})
+            self.assertEqual(db.get_likes_for_card("activity.png", "Renamed"), (1, True))
+            self.assertTrue(db.delete_user_by_username("Renamed"))
+            self.assertFalse(db.get_comments_for_card("activity.png"))
+            self.assertEqual(db.get_likes_for_card("activity.png", "Renamed"), (0, False))
 
 
 if __name__ == "__main__":

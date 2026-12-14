@@ -21,7 +21,7 @@ docker compose up -d --build --wait
 docker compose logs --tail=100 app
 ```
 
-Um ambiente vazio inicializa um banco novo. Em produção, migre os dados existentes antes da primeira subida. Os volumes cobrem o banco e as chaves, PDFs, cards, títulos, capas, notícias e imagens de parceiros. Os quatro arquivos padrão de parceiros vêm da imagem a cada subida. Os uploads de parceiros usam nomes próprios e persistem junto aos demais arquivos.
+Um ambiente vazio inicializa um banco novo. Em produção, migre os dados existentes antes da primeira subida. Os volumes cobrem o banco e as chaves, PDFs, cards, títulos, capas, notícias e imagens de parceiros. A imagem inclui as duas artes padrão de CZBR. As artes da Bonnarch Studios e os uploads de parceiros ficam no diretório persistente `images/parceiros` de `APZM_STATE_DIR`.
 
 ## Migração do layout antigo
 

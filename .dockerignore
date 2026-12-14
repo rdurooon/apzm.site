@@ -19,9 +19,7 @@ static/images/news/
 static/images/parceiros/**
 !static/images/parceiros/logo/
 !static/images/parceiros/background/
-!static/images/parceiros/logo/bonnarch.png
 !static/images/parceiros/logo/czbr.png
-!static/images/parceiros/background/bonnarch.jpg
 !static/images/parceiros/background/czbr.jpg
 **/__pycache__/
 **/*.key

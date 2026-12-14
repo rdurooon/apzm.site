@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 import pytz
 
 from . import dict_from_row, get_db
@@ -39,32 +39,35 @@ def get_news_item(news_id):
     return _build_news_item(row)
 
 
+def _button_values(db, button):
+    button = button or {}
+    if button.get("type") == "card" and not db.execute(
+        "SELECT 1 FROM cards WHERE file = ?", (button.get("target") or button.get("url"),)
+    ).fetchone():
+        button = {}
+    return tuple(button.get(key) for key in ("text", "type", "target", "url"))
+
+
 def insert_news(title, subtitle, text, image, button):
     db = get_db()
     created_at = datetime.now(pytz.timezone("America/Sao_Paulo")).isoformat()
-    button_text = button.get("text") if button else None
-    button_type = button.get("type") if button else None
-    button_target = button.get("target") if button else None
-    button_url = button.get("url") if button else None
-    cursor = db.execute(
-        "INSERT INTO news (title, subtitle, text, image, created_at, button_text, button_type, button_target, button_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (title, subtitle or "", text or "", image or "", created_at, button_text, button_type, button_target, button_url)
-    )
-    db.commit()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        cursor = db.execute(
+            "INSERT INTO news (title, subtitle, text, image, created_at, button_text, button_type, button_target, button_url) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            (title, subtitle or "", text or "", image or "", created_at, *_button_values(db, button))
+        )
     return cursor.lastrowid
 
 
 def update_news(news_id, title, subtitle, text, image, button):
     db = get_db()
-    button_text = button.get("text") if button else None
-    button_type = button.get("type") if button else None
-    button_target = button.get("target") if button else None
-    button_url = button.get("url") if button else None
-    result = db.execute(
-        "UPDATE news SET title = ?, subtitle = ?, text = ?, image = ?, button_text = ?, button_type = ?, button_target = ?, button_url = ? WHERE id = ?",
-        (title, subtitle or "", text or "", image or "", button_text, button_type, button_target, button_url, news_id)
-    )
-    db.commit()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        result = db.execute(
+            "UPDATE news SET title = ?, subtitle = ?, text = ?, image = ?, button_text = ?, button_type = ?, button_target = ?, button_url = ? WHERE id = ?",
+            (title, subtitle or "", text or "", image or "", *_button_values(db, button), news_id)
+        )
     return result.rowcount > 0
 
 

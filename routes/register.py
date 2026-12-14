@@ -142,6 +142,8 @@ def change_username():
         return jsonify({"status": "error", "message": "Novo username e senha são obrigatórios."}), 400
     
     current_username = session["username"]
+    if new_username == current_username:
+        return jsonify({"status": "error", "message": "O novo nome é igual ao atual."}), 400
     
     # Verifica se o usuário pode alterar o username
     can_change, lock_until = can_change_username(current_username)

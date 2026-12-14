@@ -130,6 +130,7 @@ class PartnerWorkflowTests(TestCase):
             old_link = db.insert_news("Legacy link", "", "News text", "photo.png", {
                 "text": "Partner", "type": "partner", "url": partner_id,
             })
+            db.insert_card(partner_id, "Unrelated card", "")
             unrelated = db.insert_news("Unrelated", "", "News text", "photo.png", {
                 "text": "Other", "type": "card", "target": partner_id,
             })

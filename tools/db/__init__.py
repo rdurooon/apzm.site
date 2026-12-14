@@ -56,6 +56,11 @@ def init_db():
     _ensure_users_table_columns(db)
     _ensure_story_hero_image_column(db)
     _ensure_story_workflow_columns(db)
+    db.execute(
+        "UPDATE news SET button_text = NULL, button_type = NULL, button_target = NULL, button_url = NULL "
+        "WHERE button_type = 'card' AND NOT EXISTS ("
+        "SELECT 1 FROM cards WHERE file = COALESCE(NULLIF(news.button_target, ''), news.button_url))"
+    )
     _ensure_partner_image_columns(db)
     migrate_partner_images(db)
     db.commit()
@@ -92,6 +97,7 @@ def _ensure_story_workflow_columns(db):
     for column_name, column_def in [
         ("draft_content", "TEXT"),
         ("published_content", "TEXT"),
+        ("draft_hero_image", "TEXT"),
         ("status", "TEXT NOT NULL DEFAULT 'published'"),
         ("scheduled_at", "DATETIME"),
     ]:

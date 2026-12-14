@@ -209,27 +209,34 @@ def update_username(old_username, new_username):
     """Atualiza o username e aplica o lock de 14 dias."""
     db = get_db()
 
-    # Verifica se o novo username já existe em outro usuário
-    existing = db.execute(
-        "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND LOWER(username) != LOWER(?)",
-        (new_username or "", old_username or "")
-    ).fetchone()
-
-    if existing:
-        return False, "Usuário já existe."
-
-    # Calcula a data de desbloqueio (14 dias depois)
+    new_username = new_username.strip()
     tz = pytz.timezone("America/Sao_Paulo")
-    now = datetime.now(tz)
-    unlock_date = now + timedelta(days=14)
+    unlock_date = datetime.now(tz) + timedelta(days=14)
 
-    result = db.execute(
-        "UPDATE users SET username = ?, username_change_locked_until = ? WHERE LOWER(username) = LOWER(?)",
-        (new_username.strip(), unlock_date.isoformat(), old_username or "")
-    )
-    db.commit()
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        existing = db.execute(
+            "SELECT id FROM users WHERE LOWER(username) = LOWER(?) AND LOWER(username) != LOWER(?)",
+            (new_username, old_username),
+        ).fetchone()
+        if existing:
+            return False, "Usuário já existe."
 
-    if result.rowcount > 0:
+        for table in ("comments", "likes"):
+            if db.execute(
+                f"SELECT 1 FROM {table} WHERE LOWER(username) = LOWER(?) AND username <> ?",
+                (new_username, old_username),
+            ).fetchone():
+                return False, "Este nome está associado a interações existentes."
+
+        result = db.execute(
+            "UPDATE users SET username = ?, username_change_locked_until = ? WHERE username = ?",
+            (new_username, unlock_date.isoformat(), old_username),
+        )
+        if result.rowcount:
+            db.execute("UPDATE comments SET username = ? WHERE username = ?", (new_username, old_username))
+            db.execute("UPDATE likes SET username = ? WHERE username = ?", (new_username, old_username))
+
+    if result.rowcount:
         return True, "Username alterado com sucesso!"
-
     return False, "Falha ao alterar username."

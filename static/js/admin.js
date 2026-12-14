@@ -1,5 +1,5 @@
 import { showQuickWarning } from "./admin/ui.js";
-import { toggleMapsSubmenu, toggleNewsSubmenu, togglePartnersSubmenu, toggleSidebar, toggleUsersSubmenu } from "./admin/layout.js";
+import { canChangeSection, toggleMapsSubmenu, toggleNewsSubmenu, togglePartnersSubmenu, toggleSidebar, toggleUsersSubmenu } from "./admin/layout.js";
 import { showOverview } from "./admin/overview.js";
 
 const actions = {
@@ -33,7 +33,7 @@ for (const [selector, load] of Object.entries(sectionLoaders)) {
     const version = ++sectionVersion;
     try {
       const show = await load();
-      if (version === sectionVersion) await show();
+      if (version === sectionVersion && canChangeSection()) await show();
     } catch (error) {
       if (version !== sectionVersion) return;
       console.error("Erro ao abrir a seção administrativa:", error);

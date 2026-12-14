@@ -1,7 +1,3 @@
-const targetCache = {
-  cards: null,
-};
-
 function readFileAsDataURL(file) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -42,11 +38,10 @@ function extractArray(payload, possibleKeys = []) {
 }
 
 async function fetchVisibleCardsForNews() {
-  if (targetCache.cards) return targetCache.cards;
-
   const res = await fetch("/admin/list_cards", {
     method: "GET",
     credentials: "same-origin",
+    cache: "no-store",
     headers: { "X-Requested-With": "XMLHttpRequest" },
   });
 
@@ -65,11 +60,10 @@ async function fetchVisibleCardsForNews() {
   const raw = extractArray(payload, ["cards", "items", "data"]);
 
   const visible = raw
-    .filter(c => c && c.file && (c.visible === undefined || c.visible === true))
+    .filter(c => c && c.file && (c.visible === undefined || c.visible === true || c.visible === 1))
     .map(c => ({ title: String(c.title || c.file), file: String(c.file) }))
     .sort((a, b) => a.title.localeCompare(b.title, "pt-BR", { sensitivity: "base" }));
 
-  targetCache.cards = visible;
   return visible;
 }
 

@@ -12,3 +12,5 @@ venv.bak/
 *.db
 .pytest_cache/
 /.env
+/static/images/parceiros/logo/bonnarch.png
+/static/images/parceiros/background/bonnarch.jpg

@@ -117,3 +117,29 @@ class StoryWorkflowTests(unittest.TestCase):
         pdf = db.get_story_pdf("card-test")
         self.assertEqual(pdf["stored_filename"], "second.pdf")
         self.assertEqual(pdf["original_filename"], "A Catedral - final.pdf")
+
+    def test_cover_stays_private_until_publication_and_undo_restores_public_cover(self):
+        db.save_story("card-test", "card-test", "Pública", hero_image="public.png")
+        db.save_story("card-test", "card-test", "Rascunho", hero_image="draft.png", action="draft")
+        self.assertEqual(db.get_story_by_card_file("card-test")["hero_image"], "draft.png")
+        self.assertEqual(db.get_story_by_slug("card-test", public_view=True)["hero_image"], "public.png")
+        self.assertTrue(db.undo_story_changes("card-test"))
+        self.assertEqual(db.get_story_by_card_file("card-test")["hero_image"], "public.png")
+
+        db.save_story("card-test", "card-test", "Novo rascunho", hero_image="next.png", action="draft")
+        db.save_story("card-test", "card-test", "Nova publicação")
+        self.assertEqual(db.get_story_by_slug("card-test", public_view=True)["hero_image"], "next.png")
+
+        past = datetime.now(pytz.timezone("America/Sao_Paulo")) - timedelta(minutes=1)
+        db.save_story("card-test", "card-test", "Versão agendada", hero_image="scheduled.png",
+                      action="scheduled", scheduled_at=past.isoformat())
+        scheduled = db.get_story_by_slug("card-test", public_view=True)
+        self.assertEqual((scheduled["content"], scheduled["hero_image"]), ("Versão agendada", "scheduled.png"))
+
+    def test_undo_first_draft_removes_story_but_keeps_card_and_pdf(self):
+        db.save_story("card-test", "card-test", "Primeira versão", action="draft")
+        db.save_story_pdf("card-test", "draft.pdf", "Mapa.pdf")
+        self.assertTrue(db.undo_story_changes("card-test"))
+        self.assertIsNone(db.get_story_by_card_file("card-test"))
+        self.assertIsNotNone(db.get_card_by_file("card-test"))
+        self.assertIsNotNone(db.get_story_pdf("card-test"))

@@ -10,6 +10,24 @@ const cardsListContainer = document.getElementById("cards-list-container");
 const linkarContainer = document.getElementById("linkarContainer");
 const adminHeader = document.getElementById("admin-header");
 let viewVersion = 0;
+let sectionGuard;
+let shouldWarnBeforeUnload;
+
+function setSectionGuard(guard, warnBeforeUnload) {
+  sectionGuard = guard;
+  shouldWarnBeforeUnload = warnBeforeUnload;
+}
+
+function canChangeSection() {
+  return !sectionGuard || sectionGuard();
+}
+
+window.addEventListener("beforeunload", (event) => {
+  if (shouldWarnBeforeUnload?.()) {
+    event.preventDefault();
+    event.returnValue = true;
+  }
+});
 function setHeaderVisible(visible) {
   if (!adminHeader) return;
   adminHeader.style.display = visible ? "block" : "none";
@@ -17,6 +35,7 @@ function setHeaderVisible(visible) {
 
 function clearAdminContent() {
   viewVersion += 1;
+  setSectionGuard(undefined, undefined);
   document.body.classList.remove("admin-overview-active");
   if (!adminContent) return;
 
@@ -132,3 +151,4 @@ function hideExtraContainers() {
 }
 
 export { adminContainer, adminContent, cardsListContainer, linkarContainer, usersListContainer, fecharSidebar, hideExtraContainers, limparConteudoPrincipal, showDynamicPage, showView, toggleMapsSubmenu, toggleNewsSubmenu, togglePartnersSubmenu, toggleSidebar, toggleUsersSubmenu };
+export { canChangeSection, setSectionGuard };
