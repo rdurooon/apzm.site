@@ -679,6 +679,12 @@ body.dark-mode .news-load-more {
   pointer-events: auto;
 }
 
+#auth-popup-overlay.show,
+#account-popup-overlay.show,
+#delete-account-popup-overlay.show {
+  transition-property: opacity;
+}
+
 /* ==================== 11. POPUP CARD - CONTEÚDO ==================== */
 .popup {
   background: #ffffff;
@@ -1173,24 +1179,110 @@ body.dark-mode .news-load-more {
 
 /* ==================== 16. POPUP "SUA CONTA" ==================== */
 .account-popup {
-  width: 600px;
-  max-width: 90%;
-  padding: 30px 25px; /* laterais menores */
-  background: #fff;
-  border-radius: 16px;
-  text-align: left;
-  position: relative;
-  display: flex;
+  width: min(600px, 92vw);
+  padding: 52px clamp(18px, 4vw, 30px) 28px;
   flex-direction: column;
-  justify-content: center; /* centraliza o conteúdo */
-  min-height: 400px;
-  overflow: visible;
+  overflow: auto;
+}
+
+.account-close {
+  border: 0;
+  background: transparent;
+  padding: 0 4px;
+  line-height: 1;
+}
+
+.account-profile-header {
+  display: flex;
+  gap: clamp(12px, 4vw, 26px);
+  align-items: center;
+  margin: 30px 0 44px;
+}
+
+.account-avatar {
+  position: relative;
+  flex: 0 0 clamp(64px, 19vw, 136px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  overflow: hidden;
+  background: darkgreen;
+  color: #e6f3e7;
+}
+
+.account-avatar::before,
+.account-avatar::after {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: currentColor;
+  content: "";
+}
+
+.account-avatar::before {
+  width: 38%;
+  height: 38%;
+  top: 18%;
+}
+
+.account-avatar::after {
+  width: 77%;
+  height: 67%;
+  top: 59%;
+}
+
+.account-profile-details {
+  min-width: 0;
+}
+
+.account-profile-name {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  color: darkgreen;
+  font-size: clamp(20px, 4vw, 36px);
+  font-weight: 700;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.account-edit-button {
+  align-self: center;
+  flex-shrink: 0;
+  display: inline-flex;
+  padding: 4px;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.account-edit-button svg {
+  width: 1.05em;
+  height: 1.05em;
+  font-size: clamp(18px, 3vw, 27px);
+}
+
+.account-joined {
+  margin: 8px 0 0;
+  color: #656565;
+  font-size: clamp(14px, 2vw, 18px);
+  font-weight: 600;
+}
+
+body.dark-mode .account-profile-name {
+  color: #a5dfab;
+}
+
+body.dark-mode .account-joined {
+  color: #bdbdbd;
 }
 
 .account-guide {
   position: absolute;
   top: 15px;
   left: 20px;
+  margin: 0;
   font-size: 16px;
   font-weight: bold;
   color: darkgreen;
@@ -1210,7 +1302,8 @@ body.dark-mode .news-load-more {
 }
 
 .account-input {
-  width: 95%;
+  box-sizing: border-box;
+  width: 100%;
   padding: 12px 14px;
   margin-bottom: 20px;
   border: 2px solid darkgreen;
@@ -1265,8 +1358,7 @@ body.dark-mode .news-load-more {
   background-color: #757575;
 }
 
-#btn-save-account,
-#btn-cancel-edit {
+.account-content[hidden] {
   display: none;
 }
 
@@ -1279,62 +1371,40 @@ body.dark-mode .news-load-more {
 
 /* ==================== 17. POPUP DELETE ACCOUNT ==================== */
 #delete-account-popup-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
   background: rgba(0, 0, 0, 0.5);
-  display: none;
-  justify-content: center;
-  align-items: center;
   z-index: 9999;
 }
 
-#delete-account-popup-overlay.show {
-  display: flex;
-}
-
 .delete-popup {
-  background: #fff;
-  padding: 25px;
-  border-radius: 15px;
-  text-align: center;
-  max-width: 400px;
-  width: 90%;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+  width: min(590px, 92vw);
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px clamp(20px, 5vw, 54px) 14px;
+  border: 0;
+  border-radius: 16px;
 }
 
 .delete-popup-text {
-  margin-top: 14px;
-  margin-bottom: 20px;
-  font-size: 16px;
-  color: black;
+  margin: 0;
+  padding-inline: 16px;
+  font-size: clamp(18px, 3vw, 24px);
+  text-align: center;
 }
 
-.delete-popup-buttons {
-  display: flex;
-  justify-content: center;
-  gap: 10px;
-}
-
-.delete-popup-buttons button {
-  padding: 10px 25px;
-  border-radius: 8px;
-  border: none;
-  cursor: pointer;
-  font-weight: bold;
+.delete-popup label {
+  display: block;
+  margin-bottom: 6px;
   font-size: 14px;
+  font-weight: 600;
 }
 
-.delete-popup-buttons .btn-red {
-  background: #ff5555;
-  color: white;
+.delete-popup .account-input {
+  margin-bottom: 10px;
+  border-radius: 16px;
 }
 
-.delete-popup-buttons .btn-gray {
-  background: #ccc;
-  color: #333;
+.delete-popup .account-buttons button {
+  padding: 7px 26px;
 }
 
 /* ==================== 18. POPUP ESQUECI MINHA SENHA ==================== */

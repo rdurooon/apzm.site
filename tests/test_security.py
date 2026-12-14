@@ -3,7 +3,10 @@ import tempfile
 import unittest
 import hashlib
 from datetime import datetime, timedelta, timezone
+from email import message_from_string
 from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
 
 from flask import Flask
 from PIL import Image
@@ -13,10 +16,11 @@ from werkzeug.security import check_password_hash
 
 from routes.admin import _read_validated_pdf
 from routes.auth import auth_bp
+from routes.email import email_bp
 from routes.home import home_bp
 from routes.register import register_bp
 from tools import db
-from tools.csrf import register_csrf_protection
+from tools.csrf import get_csrf_token, register_csrf_protection
 from tools.uploads import read_validated_image, save_internal_upload
 
 
@@ -26,12 +30,14 @@ class SecurityWorkflowTests(unittest.TestCase):
         self.original_db_path = db.DATABASE_PATH
         db.DATABASE_PATH = os.path.join(self.tmpdir.name, "security.db")
 
-        self.app = Flask(__name__)
+        self.app = Flask(__name__, template_folder=str(Path(__file__).resolve().parents[1] / "templates"))
         self.app.config.update(TESTING=True, SECRET_KEY="test-secret")
         db.init_app(self.app)
         self.app.register_blueprint(home_bp)
         self.app.register_blueprint(register_bp)
         self.app.register_blueprint(auth_bp)
+        self.app.register_blueprint(email_bp)
+        self.app.jinja_env.globals["csrf_token"] = get_csrf_token
         register_csrf_protection(self.app)
         self.client = self.app.test_client()
 
@@ -84,6 +90,106 @@ class SecurityWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(cross_site.status_code, 400)
         self.assertEqual(self.client.get("/logout").status_code, 405)
+
+    def login(self, client, email, password="Initial1!"):
+        with client.session_transaction() as session:
+            session["_csrf_token"] = "before-login"
+        return client.post("/login", data={
+            "email": email, "password": password, "_csrf_token": "before-login",
+        })
+
+    def test_theme_and_reading_position_follow_account_and_survive_rename(self):
+        with self.app.app_context():
+            db.insert_card("story.png", "História", "Descrição")
+            db.save_story("story.png", "exemplo", "Uma linha.\nOutra linha.")
+
+        self.assertEqual(self.login(self.client, "regular@example.com").status_code, 303)
+        home = self.client.get("/")
+        self.assertIn(b'autocomplete="username"', home.data)
+        with self.client.session_transaction() as session:
+            headers = {"X-CSRF-Token": session["_csrf_token"]}
+        self.assertEqual(self.client.put("/api/account/theme", json={"dark_mode": True}, headers=headers).status_code, 204)
+        progress_url = "/api/stories/exemplo/progress"
+        self.assertEqual(self.client.put(progress_url, json={"line": 1, "text_offset": 3}, headers=headers).status_code, 204)
+        self.assertEqual(self.client.put(progress_url, json={"line": True}, headers=headers).status_code, 400)
+        renamed = self.client.post("/api/change_username", json={
+            "new_username": "RenamedUser", "password": "Initial1!",
+        }, headers=headers)
+        self.assertEqual(renamed.status_code, 200)
+
+        other_device = self.app.test_client()
+        self.assertEqual(self.login(other_device, "regular@example.com").status_code, 303)
+        account = other_device.get("/api/current_user").get_json()
+        self.assertEqual(account["username"], "RenamedUser")
+        self.assertTrue(account["dark_mode"])
+        self.assertRegex(account["joined"], r"^Entrou em \w+ de \d{4}$")
+        story = other_device.get("/historia/exemplo")
+        self.assertIn(b'class="historia-page-body dark-mode"', story.data)
+        self.assertIn(b'data-reading-line="1"', story.data)
+        self.assertIn(b'data-reading-offset="3"', story.data)
+
+        self.assertEqual(self.login(other_device, "admin@example.com").status_code, 303)
+        self.assertFalse(other_device.get("/api/current_user").get_json()["dark_mode"])
+        self.assertNotIn(b'data-reading-line', other_device.get("/historia/exemplo").data)
+        guest = self.app.test_client()
+        guest.get("/")
+        with guest.session_transaction() as session:
+            guest_headers = {"X-CSRF-Token": session["_csrf_token"]}
+        self.assertEqual(guest.put(progress_url, json={"line": 1}, headers=guest_headers).status_code, 401)
+        self.assertNotIn(b'data-progress-url', guest.get("/historia/exemplo").data)
+
+    def test_account_responses_keep_credentials_private_and_deletion_requires_password(self):
+        with self.client.session_transaction() as session:
+            session["_csrf_token"] = "test-token"
+        headers = {"X-CSRF-Token": "test-token"}
+        wrong = self.client.post("/login", json={"email": "regular@example.com", "password": "wrong"}, headers=headers)
+        missing = self.client.post("/login", json={"email": "missing@example.com", "password": "wrong"}, headers=headers)
+        self.assertEqual(wrong.status_code, 401)
+        self.assertEqual(wrong.get_json(), missing.get_json())
+
+        login = self.client.post("/login", json={"email": "regular@example.com", "password": "Initial1!"}, headers=headers)
+        self.assertEqual(login.status_code, 200)
+        headers = {"X-CSRF-Token": login.get_json()["csrf_token"]}
+        self.assertNotEqual(headers["X-CSRF-Token"], "test-token")
+        public_responses = (login, self.client.get("/api/current_user"), self.client.get("/"))
+        for response in public_responses:
+            for secret in (b"regular@example.com", b"Initial1!", b"password_hash", b"password_masked", b"email_encrypted", b"email_hash"):
+                self.assertNotIn(secret, response.data)
+            self.assertIn("no-store", response.headers["Cache-Control"])
+
+        delete_url = "/delete_account"
+        self.assertEqual(self.client.post(delete_url, json={"username": "RegularUser"}, headers=headers).status_code, 400)
+        self.assertEqual(self.client.post(delete_url, json={"password": "wrong"}, headers=headers).status_code, 403)
+        self.assertTrue(self.client.get("/api/current_user").get_json()["logged_in"])
+        deleted = self.client.post(delete_url, json={"username": "AdminUser", "password": "Initial1!"}, headers=headers)
+        self.assertEqual(deleted.status_code, 200)
+        self.assertFalse(self.client.get("/api/current_user").get_json()["logged_in"])
+        with self.app.app_context():
+            self.assertIsNone(db.get_user_by_username("RegularUser"))
+            self.assertIsNotNone(db.get_user_by_username("AdminUser"))
+
+    def test_recovery_uses_the_registered_address_and_configured_origin(self):
+        self.app.config["PUBLIC_ORIGIN"] = "https://conta.example.com"
+        request_origin = "http://untrusted.example.com"
+        with self.app.app_context():
+            db.create_user("ResetUser", "Stored@example.com", "Initial1!")
+        with self.client.session_transaction(base_url=request_origin) as session:
+            session["_csrf_token"] = "valid-token"
+        with (
+            patch("routes.email.load_smtp_credentials", return_value=("mailer@example.com", "secret")),
+            patch("routes.email.smtplib.SMTP") as smtp,
+        ):
+            response = self.client.post(
+                "/forgot_password", json={"email": "stored@example.com"},
+                headers={"X-CSRF-Token": "valid-token"}, base_url=request_origin,
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(b"Stored@example.com", response.data)
+        _, recipient, message = smtp.return_value.__enter__.return_value.sendmail.call_args.args
+        self.assertEqual(recipient, "Stored@example.com")
+        html = message_from_string(message).get_payload()[0].get_payload(decode=True)
+        self.assertIn(b"https://conta.example.com/reset_password/", html)
+        self.assertNotIn(b"untrusted.example.com", html)
 
     def test_image_upload_checks_extension_mime_and_real_content(self):
         image_buffer = BytesIO()

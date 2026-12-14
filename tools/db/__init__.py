@@ -84,6 +84,8 @@ def _ensure_users_table_columns(db):
         db.execute(
             "ALTER TABLE users ADD COLUMN username_change_locked_until DATETIME DEFAULT NULL"
         )
+    if not _column_exists(db, "users", "dark_mode"):
+        db.execute("ALTER TABLE users ADD COLUMN dark_mode INTEGER NOT NULL DEFAULT 0 CHECK (dark_mode IN (0, 1))")
 
 
 def _ensure_story_hero_image_column(db):

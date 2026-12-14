@@ -1,15 +1,32 @@
 import { waitForMotion } from "../motion.js";
 
+import { showLogin } from "./auth.js";
+import { LOGGED_USER, applyTheme } from "./session.js";
+import { showQuickWarning } from "./ui.js";
+
 const toggleBtn = document.getElementById("dark-mode-toggle");
-const body = document.body;
-toggleBtn.setAttribute("aria-pressed", String(body.classList.contains("dark-mode")));
-toggleBtn.addEventListener("click", () => {
-  const enabled = body.classList.toggle("dark-mode");
-  toggleBtn.setAttribute("aria-pressed", String(enabled));
+toggleBtn.addEventListener("click", async () => {
+  if (!LOGGED_USER.logged_in) {
+    showLogin();
+    showQuickWarning("Entre na sua conta para salvar o tema.", "info");
+    return;
+  }
+
+  const enabled = !LOGGED_USER.dark_mode;
+  toggleBtn.disabled = true;
   try {
-    localStorage.setItem("dark-mode", enabled ? "enabled" : "disabled");
+    const response = await fetch("/api/account/theme", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dark_mode: enabled }),
+    });
+    if (!response.ok) throw new Error("Falha ao salvar tema");
+    LOGGED_USER.dark_mode = enabled;
+    applyTheme(enabled);
   } catch {
-    // A mudança permanece ativa para esta página.
+    showQuickWarning("N?o foi poss?vel salvar o modo noturno.", "error");
+  } finally {
+    toggleBtn.disabled = false;
   }
 });
 

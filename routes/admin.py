@@ -14,6 +14,7 @@ from uuid import uuid4
 from urllib.parse import urlsplit
 from .admin_blueprint import admin_bp
 from .register import promote_user, demote_user, delete_user
+from tools.account_session import current_account
 from tools.decorators import admin_required
 from tools.uploads import is_safe_stored_filename, read_validated_image, save_internal_upload
 from tools.db import (
@@ -151,7 +152,8 @@ def check_new_badges(cards):
 @admin_bp.route("/admin")
 @admin_required
 def admin():
-    return render_template("admin.html")
+    account = current_account()
+    return render_template("admin.html", username=account["username"] if account else "")
 
 
 @admin_bp.route("/admin_access/<token>", methods=["GET", "POST"])

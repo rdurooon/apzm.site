@@ -1,6 +1,7 @@
 from functools import wraps
 from flask import session, redirect, url_for
-from tools.db import get_admin_count, get_user_by_username
+from tools.account_session import current_account
+from tools.db import get_admin_count
 
 def check_user_exists(f):
     """
@@ -9,9 +10,8 @@ def check_user_exists(f):
     """
     @wraps(f)
     def decorated_function(*args, **kwargs):
-        username = session.get("username")
-        if username:
-            user = get_user_by_username(username)
+        if "username" in session or "user_id" in session:
+            user = current_account()
             if not user:
                 session.clear()
                 return redirect(url_for("home.session_denied"))
@@ -26,8 +26,7 @@ def admin_required(f):
     @wraps(f)
     @check_user_exists
     def decorated_function(*args, **kwargs):
-        username = session.get("username")
-        user = get_user_by_username(username) if username else None
+        user = current_account()
         if not user or not user.get("is_admin", False):
             if session.get("bootstrap_admin") and get_admin_count() == 0:
                 session["is_admin"] = True

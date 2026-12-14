@@ -1,12 +1,14 @@
 import os
 import re
 import unicodedata
+from datetime import datetime
 from flask import (
-    Blueprint, render_template, session, redirect, url_for,
+    Blueprint, render_template, redirect, url_for,
     request, jsonify, send_file, abort, current_app
 )
+from tools.account_session import current_account
+from tools.csrf import get_csrf_token
 from tools.db import (
-    get_user_by_username,
     set_user_over18 as db_set_user_over18,
     get_visible_cards as db_get_visible_cards,
     get_partners as db_get_partners,
@@ -24,6 +26,8 @@ from tools.db import (
     get_card_by_file,
     get_story_pdf as db_get_story_pdf,
 )
+from tools.db.stories import get_reading_position, save_reading_position
+from tools.db.users import set_dark_mode
 from tools.decorators import admin_required
 from tools.partner_images import PARTNER_IMAGE_FIELDS, is_partner_image, partner_image_urls
 from tools.text_formatter import format_text_to_html
@@ -43,15 +47,25 @@ def story_pdf_path(stored_filename):
     return os.path.join(STORY_PDF_DIR, stored_filename)
 
 # ==================== UTILITÁRIOS ====================
-def mask_password(password: str) -> str:
-    return "*" * len(password) if password else "********"
+MONTHS_PT_BR = (
+    "janeiro", "fevereiro", "março", "abril", "maio", "junho",
+    "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+)
 
 
-def get_user_from_session():
-    username = session.get("username")
-    if not username:
-        return None
-    return get_user_by_username(username)
+def account_details(user):
+    if not user:
+        return {"logged_in": False}
+
+    created_at = datetime.fromisoformat(user["created_at"])
+    return {
+        "logged_in": True,
+        "username": user["username"],
+        "is_admin": bool(user["is_admin"]),
+        "is_over_18": bool(user["is_over_18"]),
+        "dark_mode": bool(user["dark_mode"]),
+        "joined": f"Entrou em {MONTHS_PT_BR[created_at.month - 1]} de {created_at.year}",
+    }
 
 
 def set_user_over18(username, is_over18):
@@ -211,7 +225,7 @@ def partner_image(filename):
 # ==================== CACHE CONTROL ====================
 @home_bp.after_request
 def add_no_cache_headers(response):
-    if request.path.startswith(("/api/", "/get_", "/rate")):  
+    if request.path == "/" or request.endpoint == "home.historia" or request.path.startswith(("/api/", "/get_", "/rate")):
         response.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
         response.headers["Pragma"] = "no-cache"
         response.headers["Expires"] = "0"
@@ -245,15 +259,7 @@ def home():
         return render_template("off.html", seo=seo), 503
 
     visible_cards = get_visible_cards()
-    user = get_user_from_session()
-
-    if user:
-        password_masked = mask_password(None)
-    else:
-        if session.get("user_logged_in"):
-            session.clear()
-            return redirect(url_for("home.session_denied"))
-        password_masked = ""
+    user = current_account()
 
     slide_images = [
         f"/static/images/background/{f}"
@@ -267,7 +273,7 @@ def home():
         cards=visible_cards,
         logged_in=bool(user),
         username=user["username"] if user else None,
-        password_masked=password_masked,
+        account=account_details(user),
         is_admin=user.get("is_admin", False) if user else False,
         slide_images=slide_images,
         parceiros=load_parceiros()
@@ -284,6 +290,8 @@ def historia(slug):
     if not get_site_status():
         return render_template("off.html", seo={"title": "Amapá Zombies | Manutenção"}), 503
 
+    user = current_account()
+    dark_mode = bool(user and user["dark_mode"])
     story = get_story_by_slug(slug, public_view=True)
     if not story:
         seo = {
@@ -293,7 +301,7 @@ def historia(slug):
             "url": f"https://amapazombies.com.br/historia/{slug}",
             "image": "/static/images/icon.jpg"
         }
-        return render_template("historia.html", seo=seo, story=None), 404
+        return render_template("historia.html", seo=seo, story=None, dark_mode=dark_mode), 404
 
     card = get_card_by_file(story["card_file"])
     # hero_cover is the background image for the story page (uploaded in Escrever/Revisar -> /covers)
@@ -325,6 +333,9 @@ def historia(slug):
     return render_template(
         "historia.html",
         seo=seo,
+        dark_mode=dark_mode,
+        progress_token=get_csrf_token() if user else None,
+        reading_position=get_reading_position(user["id"], story["card_file"]) if user else None,
         story={
             "slug": slug,
             "title": title,
@@ -363,22 +374,41 @@ def download_story_pdf(slug):
 # ==================== API USUÁRIO ====================
 @home_bp.route("/api/current_user")
 def current_user():
-    user = get_user_from_session()
-    if not user:
-        return jsonify({"logged_in": False})
+    return jsonify(account_details(current_account()))
 
-    return jsonify({
-        "logged_in": True,
-        "username": user["username"],
-        "password_masked": mask_password(None),
-        "is_admin": bool(user.get("is_admin", False)),
-        "is_over_18": bool(user.get("is_over_18", False)),
-    })
+
+@home_bp.put("/api/account/theme")
+def update_theme():
+    user = current_account()
+    if not user:
+        return jsonify(status="error", message="Usuário não autenticado."), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or type(data.get("dark_mode")) is not bool:
+        return jsonify(status="error", message="Tema inválido."), 400
+    set_dark_mode(user["id"], data["dark_mode"])
+    return "", 204
+
+
+@home_bp.put("/api/stories/<slug>/progress")
+def update_reading_progress(slug):
+    user = current_account()
+    if not user:
+        return jsonify(status="error", message="Usuário não autenticado."), 401
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(status="error", message="Posição de leitura inválida."), 400
+    line = data.get("line")
+    text_offset = data.get("text_offset", 0)
+    if any(type(value) is not int or not 0 <= value <= 2**31 - 1 for value in (line, text_offset)):
+        return jsonify(status="error", message="Posição de leitura inválida."), 400
+    if not get_site_status() or not save_reading_position(user["id"], slug, line, text_offset):
+        return jsonify(status="error", message="História indisponível."), 404
+    return "", 204
 
 
 @home_bp.route("/api/set_over18", methods=["POST"])
 def set_over18():
-    user = get_user_from_session()
+    user = current_account()
     if not user:
         return jsonify({"status": "error", "message": "Usuário não autenticado."}), 401
 
@@ -401,7 +431,7 @@ def get_comments(card_id):
 
 @home_bp.route("/api/comments/<card_id>", methods=["POST"])
 def add_comment(card_id):
-    user = get_user_from_session()
+    user = current_account()
     if not user:
         return jsonify({"status": "error", "message": "Usuário não autenticado"}), 401
 
@@ -421,7 +451,7 @@ def add_comment(card_id):
 
 @home_bp.route("/api/delete_comment", methods=["POST"])
 def delete_comment():
-    user = get_user_from_session()
+    user = current_account()
     if not user:
         return jsonify({"status": "error", "message": "Usuário não autenticado"}), 401
 
@@ -446,7 +476,7 @@ def delete_comment():
 # ==================== API LIKES ====================
 @home_bp.route("/get_likes/<filename>")
 def get_likes(filename):
-    user = get_user_from_session()
+    user = current_account()
     username = user["username"] if user else None
 
     likes, liked = get_likes_for_card(filename, username)
@@ -458,7 +488,7 @@ def get_likes(filename):
 
 @home_bp.route("/like/<filename>", methods=["POST"])
 def like_card(filename):
-    user = get_user_from_session()
+    user = current_account()
     if not user:
         return jsonify({"status": "error", "message": "Necessário login"}), 403
 

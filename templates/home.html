@@ -45,19 +45,11 @@
     <script src="{{ url_for('static', filename='js/home.js') }}" type="module"></script>
 </head>
 
-<body>
+<body{% if account.dark_mode %} class="dark-mode"{% endif %}>
     <!-- Dados globais para o JavaScript -->
     <script>
-        try {
-            if (localStorage.getItem("dark-mode") === "enabled") document.body.classList.add("dark-mode");
-        } catch {
-            // O tema continua disponível quando o navegador bloqueia o armazenamento.
-        }
-        window.__INITIAL_USER__ = {
-            username: "{{ username | escape }}",
-            password_masked: "{{ password_masked | escape }}",
-            is_admin: {{ 'true' if is_admin else 'false' }}
-        };
+        window.__INITIAL_USER__ = {{ account | tojson }};
+        window.__LOGIN_NOTICE__ = {{ get_flashed_messages(with_categories=true, category_filter=['login-success', 'login-error']) | first | default(none) | tojson }};
     </script>
     
     <!-- Overlay de carregamento -->
@@ -81,7 +73,7 @@
             </svg>
         </button>
         <!-- Botão para alternar modo escuro -->
-        <button id="dark-mode-toggle" class="dark-mode-btn" aria-label="Alternar modo noturno">
+        <button id="dark-mode-toggle" class="dark-mode-btn" aria-label="Alternar modo noturno" aria-pressed="{{ 'true' if account.dark_mode else 'false' }}">
             <svg id="dark-mode-icon" xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="10" fill="white" stroke="black" stroke-width="2" />
                 <path d="M12 2 A10 10 0 0 1 12 22 Z" fill="black" />
@@ -278,56 +270,63 @@
 
     <!-- ==================== POPUP "SUA CONTA" ==================== -->
     <div class="popup-overlay" id="account-popup-overlay">
-        <div class="popup account-popup" id="account-popup">
-            <span class="popup-close" id="account-popup-close">&times;</span>
-            <div class="account-guide">📌 Sua Conta</div>
-            
-            <div class="account-content">
-                <!-- Campo: Usuário -->
-                <label>Usuário</label>
+        <div class="popup account-popup" id="account-popup" role="dialog" aria-modal="true" aria-labelledby="account-title">
+            <button type="button" class="popup-close account-close" id="account-popup-close" aria-label="Fechar">&times;</button>
+            <h2 class="account-guide" id="account-title">📌 Sua Conta</h2>
+
+            <div id="account-profile" class="account-profile">
+                <div class="account-profile-header">
+                    <div class="account-avatar" aria-hidden="true"></div>
+                    <div class="account-profile-details">
+                        <div class="account-profile-name">
+                            <span id="account-display-name">{{ username or '' }}</span>
+                            <button type="button" id="btn-edit-account" class="account-edit-button" aria-label="Editar nome" title="Editar nome">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M16 4l4 4M9 15l1-4L18 3a2 2 0 0 1 3 3l-8 8-4 1Z"/>
+                                </svg>
+                            </button>
+                        </div>
+                        <p class="account-joined" id="account-joined">{{ account.joined or '' }}</p>
+                    </div>
+                </div>
+                <div class="account-buttons">
+                    <button type="button" id="btn-delete-account" class="btn-red">Deletar Conta</button>
+                </div>
+            </div>
+
+            <form id="account-edit-form" class="account-content" hidden>
+                <label for="account-username-popup">Usuário</label>
                 <div class="account-input-wrapper credential-field">
-                    <input 
-                        type="text" 
-                        id="account-username-popup" aria-describedby="account-username-popup-tooltip"
-                        class="account-input" 
-                        value="{{ username or '' }}"
-                        readonly 
-                    />
+                    <input type="text" id="account-username-popup" class="account-input"
+                           aria-describedby="account-username-popup-tooltip" required />
                     {{ credential_tooltip("username", "account-username-popup") }}
                 </div>
-
-                <!-- Campo: Confirmar Senha (oculto por padrão) -->
-                <label id="account-password-label" style="display: none;">Confirmar Senha</label>
-                <input
-                    type="password"
-                    id="account-password"
-                    class="account-input"
-                    placeholder="Confirme sua senha"
-                    style="display: none;"
-                    readonly
-                />
-            </div>
-
-            <!-- Botões de ação -->
-            <div class="account-buttons">
-                <button id="btn-edit-account" class="btn-green">Alterar Dados</button>
-                <button id="btn-delete-account" class="btn-red">Deletar Conta</button>
-                <button id="btn-cancel-edit" class="btn-gray" style="display: none;">Cancelar</button>
-                <button id="btn-save-edit" class="btn-green" style="display: none;">Salvar</button>
-            </div>
+                <label for="account-password">Confirmar Senha</label>
+                <input type="password" id="account-password" class="account-input"
+                       placeholder="Confirme sua senha" autocomplete="current-password" required />
+                <div class="account-buttons">
+                    <button type="button" id="btn-cancel-edit" class="btn-gray">Cancelar</button>
+                    <button type="submit" id="btn-save-edit" class="btn-green">Salvar</button>
+                </div>
+            </form>
         </div>
     </div>
 
     <!-- ==================== POPUP CONFIRMAÇÃO DE EXCLUSÃO ==================== -->
     <div class="popup-overlay" id="delete-account-popup-overlay">
-        <div class="popup delete-popup">
-            <p class="delete-popup-text">
-                Tem certeza que deseja deletar sua conta? Esta ação não pode ser desfeita.
-            </p>
-            <div class="delete-popup-buttons">
-                <button id="confirm-delete-account" class="btn-red">Sim, quero deletar</button>
-                <button id="cancel-delete-account" class="btn-gray">Cancelar</button>
-            </div>
+        <div class="popup delete-popup" role="alertdialog" aria-modal="true" aria-labelledby="delete-account-title">
+            <button type="button" class="popup-close account-close" id="cancel-delete-account" aria-label="Fechar">&times;</button>
+            <h2 class="delete-popup-text" id="delete-account-title">
+                Deseja deletar sua conta?<br />Esta ação é irreversível.
+            </h2>
+            <form id="delete-account-form">
+                <label for="delete-account-password">Digite sua senha para confirmar</label>
+                <input type="password" id="delete-account-password" class="account-input"
+                       placeholder="Senha..." autocomplete="current-password" required />
+                <div class="account-buttons">
+                    <button type="submit" id="confirm-delete-account" class="btn-red">Deletar</button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -340,15 +339,17 @@
             <span class="popup-close" id="auth-popup-close">&times;</span>
 
             <!-- ========== FORMULÁRIO DE LOGIN ========== -->
-            <div class="auth-content" id="login-popup">
+            <form class="auth-content" id="login-popup" action="{{ url_for('register_bp.login_user') }}" method="post">
+                <input type="hidden" name="_csrf_token" value="{{ csrf_token() }}" />
                 <h2 class="auth-title">ENTRAR</h2>
                 <div class="input-wrapper credential-field">
                     <input
                         type="email" id="login-email"
                         name="email"
-                        autocomplete="email"
+                        autocomplete="username"
                         placeholder="Email: exemplo@email.com"
                         class="auth-input"
+                        aria-label="Email" maxlength="254" required
                     />
                 </div>
                 <div class="password-wrapper credential-field">
@@ -358,6 +359,7 @@
                         autocomplete="current-password" 
                         placeholder="Senha: ********"
                         class="auth-input password-field" 
+                        aria-label="Senha" maxlength="1024" required
                     />
                     <button type="button" class="password-toggle" title="Mostrar/esconder senha">
                         <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
@@ -370,7 +372,7 @@
                         </svg>
                     </button>
                 </div>
-                <button class="auth-btn">Entrar</button>
+                <button type="submit" class="auth-btn">Entrar</button>
                 <p class="auth-switch">
                     Ainda sem uma conta?
                     <span id="switch-to-register">Cadastrar-se</span><br /><br />
@@ -378,7 +380,7 @@
                 <p class="forgot-password">
                     <a href="#" id="forgot-password-link">Esqueceu sua senha?</a>
                 </p>
-            </div>
+            </form>
 
             <!-- ========== FORMULÁRIO DE CADASTRO ========== -->
             <div class="auth-content" id="register-popup" style="display: none">

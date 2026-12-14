@@ -6,14 +6,14 @@ import hashlib
 import logging
 from tools.db import (
     create_password_reset_token,
-    get_user_by_email,
     get_valid_password_reset_token,
     reset_password_with_token,
 )
+from tools.db.users import get_password_reset_recipient
 from tools.csrf import get_csrf_token
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
-from flask import Blueprint, request, jsonify, render_template, url_for
+from flask import Blueprint, current_app, request, jsonify, render_template, url_for
 from datetime import datetime, timedelta, timezone
 
 email_bp = Blueprint("email", __name__)
@@ -28,6 +28,13 @@ CREDS_PATH = os.path.join(BASE_DIR, "data", "email_creds.key")
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 587
 FROM_EMAIL = "suporte@amapazombies.com.br"
+
+
+@email_bp.after_request
+def protect_recovery_response(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 def load_smtp_credentials():
@@ -53,10 +60,10 @@ def load_smtp_credentials():
 # ==========================
 @email_bp.route("/forgot_password", methods=["POST"])
 def forgot_password():
-    data = request.get_json(silent=True) or {}
-    email = data.get("email")
+    data = request.get_json(silent=True)
+    email = data.get("email") if isinstance(data, dict) else None
 
-    if not isinstance(email, str) or not email.strip():
+    if not isinstance(email, str) or not email.strip() or len(email) > 254:
         return jsonify({"status": "error", "message": "Informe o email."}), 400
     email = email.strip()
 
@@ -67,15 +74,17 @@ def forgot_password():
             "message": "A recuperação de senha por e-mail está indisponível.",
         }), 503
 
-    user = get_user_by_email(email)
-    if not user:
+    recipient = get_password_reset_recipient(email)
+    if not recipient:
         return jsonify({"status": "success", "message": RESET_RESPONSE})
+    user_id, email = recipient
 
     token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
     expires_at = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
-    create_password_reset_token(user["id"], token_hash, expires_at)
-    reset_link = url_for("email.reset_password", token=token, _external=True)
+    create_password_reset_token(user_id, token_hash, expires_at)
+    origin = current_app.config.get("PUBLIC_ORIGIN", "https://amapazombies.com.br")
+    reset_link = origin.rstrip("/") + url_for("email.reset_password", token=token)
 
     # Monta mensagem HTML estilizada
     html = f"""

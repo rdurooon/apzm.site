@@ -1,5 +1,5 @@
-import { LOGGED_USER, ensureAgeVerified, refreshLoggedUser, updateAccountPopupFields, updateAuthButtons, updateCommentInterface, updateLoggedUser } from "./session.js";
-import { hideAllOverlays, showQuickWarning, updateScrollLock } from "./ui.js";
+import { ensureAgeVerified, refreshLoggedUser } from "./session.js";
+import { showQuickWarning, updateScrollLock } from "./ui.js";
 import { isCredentialValid } from "../credentials.js";
 
 const authOverlay = document.getElementById("auth-popup-overlay");
@@ -14,6 +14,7 @@ function showLogin() {
   registerPopup.style.display = "none";
   authOverlay.classList.add("show");
   updateScrollLock();
+  document.getElementById("login-email").focus();
 }
 
 function showRegister() {
@@ -78,7 +79,8 @@ registerBtnSubmit.addEventListener("click", (e) => {
     .then(async (data) => {
       if (data.status === "success") {
         showQuickWarning(data.message, "success");
-        updateLoggedUser(data.username || payload.username, data.password_masked || "", data.is_over_18, data.is_admin);
+        document.querySelector('meta[name="csrf-token"]').content = data.csrf_token;
+        loginPopup.elements._csrf_token.value = data.csrf_token;
 
         usernameInput.value = emailInput.value = passwordInput.value = "";
         checkbox.checked = false;
@@ -98,45 +100,11 @@ registerBtnSubmit.addEventListener("click", (e) => {
 });
 
 
-const loginPopupBtn = document.querySelector("#login-popup .auth-btn");
-const loginEmailInput = document.getElementById("login-email");
-const loginPasswordInput = document.getElementById("login-password");
-
-loginPopupBtn.addEventListener("click", (e) => {
-  e.preventDefault();
-  const emailVal = loginEmailInput.value.trim();
-  const passwordVal = loginPasswordInput.value.trim();
-
-  if (!emailVal || !passwordVal) {
-    showQuickWarning("Preencha email e senha.", "error");
-    return;
-  }
-
-  fetch("/login", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ email: emailVal, password: passwordVal }),
-  })
-    .then((res) => res.json())
-    .then(async (data) => {
-      showQuickWarning(data.message, data.status === "success" ? "success" : "error");
-
-      if (data.status === "success") {
-        authOverlay.classList.remove("show");
-        updateScrollLock();
-        await refreshLoggedUser();
-
-        if (!LOGGED_USER.is_over_18) {
-          ensureAgeVerified();
-        }
-        updateCommentInterface();
-      }
-    })
-    .catch((err) => {
-      console.error(err);
-      showQuickWarning("Erro ao fazer login.", "error");
-    });
-});
+if (window.__LOGIN_NOTICE__) {
+  const [category, message] = window.__LOGIN_NOTICE__;
+  if (category === "login-error") showLogin();
+  showQuickWarning(message, category === "login-success" ? "success" : "error");
+}
 
 const forgotLink = document.getElementById("forgot-password-link");
 const forgotOverlay = document.getElementById("forgot-password-overlay");

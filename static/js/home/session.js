@@ -1,12 +1,7 @@
 import { dismissOverlay } from "../motion.js";
 import { escapeHtml, showQuickWarning, updateScrollLock } from "./ui.js";
 
-const LOGGED_USER = {
-  username: window.__INITIAL_USER__?.username || null,
-  password_masked: window.__INITIAL_USER__?.password_masked || null,
-  is_admin: window.__INITIAL_USER__?.is_admin === true,
-  is_over_18: false,
-};
+const LOGGED_USER = { ...window.__INITIAL_USER__ };
 
 function setupPasswordToggle() {
   const passwordToggles = document.querySelectorAll(".password-toggle");
@@ -35,19 +30,9 @@ function setupPasswordToggle() {
   });
 }
 
-function updateLoggedUser(username, password_masked = "", is_over_18 = false, is_admin = false) {
-  LOGGED_USER.username = username;
-  LOGGED_USER.password_masked = password_masked;
-  LOGGED_USER.is_over_18 = is_over_18 === true || is_over_18 === "true";
-  LOGGED_USER.is_admin = is_admin === true || is_admin === "true";
-}
-
-function updateAccountPopupFields(username, passwordMasked) {
-  const inputUsername = document.getElementById("account-username-popup");
-  const inputPassword = document.getElementById("account-password");
-
-  if (inputUsername) inputUsername.value = username;
-  if (inputPassword && passwordMasked) inputPassword.value = passwordMasked;
+function applyTheme(enabled) {
+  document.body.classList.toggle("dark-mode", enabled);
+  document.getElementById("dark-mode-toggle").setAttribute("aria-pressed", String(enabled));
 }
 
 function updateAuthButtons() {
@@ -63,14 +48,10 @@ async function refreshLoggedUser() {
   const response = await fetch("/api/current_user", { credentials: "same-origin", cache: "no-store" });
   const data = await response.json();
 
-  if (!data.logged_in) {
-    LOGGED_USER.username = null;
-    updateCommentInterface();
-    return data;
-  }
+  if (!response.ok) throw new Error("Falha ao carregar a conta");
 
-  updateLoggedUser(data.username, data.password_masked || "", data.is_over_18, data.is_admin);
-  updateAccountPopupFields(LOGGED_USER.username, LOGGED_USER.password_masked);
+  Object.assign(LOGGED_USER, data);
+  applyTheme(data.dark_mode === true);
   updateAuthButtons();
   updateCommentInterface();
   return data;
@@ -182,4 +163,4 @@ function ensureAgeVerified() {
   showAgeVerificationPopup();
 }
 
-export { LOGGED_USER, ensureAgeVerified, refreshLoggedUser, setupPasswordToggle, updateAccountPopupFields, updateAuthButtons, updateCommentInterface, updateLoggedUser };
+export { LOGGED_USER, applyTheme, ensureAgeVerified, refreshLoggedUser, setupPasswordToggle, updateAuthButtons, updateCommentInterface };

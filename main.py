@@ -1,21 +1,28 @@
 import os
-from flask import Flask, session, redirect, url_for
+from flask import Flask, jsonify, redirect, request, session, url_for
 from secrets import token_urlsafe
 from routes import registrar_blueprints
+from tools.account_session import current_account
 from tools.csrf import get_csrf_token, register_csrf_protection
-from tools.db import init_app, get_admin_count, get_user_by_username
+from tools.db import init_app, get_admin_count
 from tools.secret_key import get_or_create_secret_key
 
 
 # ========== VERIFICAÇÃO DE SESSÃO ==========
 def _verificar_sessao_usuario():
-    if "username" not in session:
+    if "user_id" not in session and "username" not in session:
         return None
 
-    usuario_existe = get_user_by_username(session["username"]) is not None
-    if not usuario_existe:
+    account = current_account()
+    if not account:
         session.clear()
+        if request.path.startswith("/api/"):
+            return jsonify(status="error", message="Usuário não autenticado."), 401
         return redirect(url_for("home.session_denied"))
+
+    if "user_id" not in session:
+        session["user_id"] = account["id"]
+        session.pop("username", None)
 
     return None
 
@@ -41,6 +48,7 @@ def criar_app():
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
         SESSION_COOKIE_SECURE=os.environ.get("SESSION_COOKIE_SECURE", "").lower() in {"1", "true"},
+        PUBLIC_ORIGIN=os.environ.get("APZM_PUBLIC_ORIGIN", "https://amapazombies.com.br"),
     )
 
     init_app(app)

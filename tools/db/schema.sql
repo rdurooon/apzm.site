@@ -9,7 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
     is_admin INTEGER NOT NULL DEFAULT 0,
     is_over_18 INTEGER NOT NULL DEFAULT 0,
     created_at DATETIME NOT NULL,
-    username_change_locked_until DATETIME DEFAULT NULL
+    username_change_locked_until DATETIME DEFAULT NULL,
+    dark_mode INTEGER NOT NULL DEFAULT 0 CHECK (dark_mode IN (0, 1))
 );
 
 CREATE TABLE IF NOT EXISTS cards (
@@ -49,6 +50,16 @@ CREATE TABLE IF NOT EXISTS story_pdfs (
     original_filename TEXT NOT NULL,
     uploaded_at DATETIME NOT NULL,
     FOREIGN KEY(card_file) REFERENCES cards(file) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS reading_progress (
+    user_id TEXT NOT NULL,
+    card_file TEXT NOT NULL,
+    line INTEGER NOT NULL CHECK (line >= 0),
+    text_offset INTEGER NOT NULL DEFAULT 0 CHECK (text_offset >= 0),
+    PRIMARY KEY (user_id, card_file),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (card_file) REFERENCES stories(card_file) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS partners (

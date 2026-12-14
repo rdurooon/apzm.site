@@ -2,7 +2,8 @@ import hmac
 import secrets
 
 from flask import jsonify, request, session
-from tools.db import get_admin_count, get_user_by_username
+from tools.account_session import current_account
+from tools.db import get_admin_count
 
 
 def get_csrf_token():
@@ -30,8 +31,7 @@ def register_csrf_protection(app):
             return None
 
         if request.path.startswith("/admin/"):
-            username = session.get("username")
-            user = get_user_by_username(username) if username else None
+            user = current_account()
             is_admin = bool(user and user.get("is_admin"))
             is_bootstrap_admin = bool(session.get("bootstrap_admin") and get_admin_count() == 0)
             if not is_admin and not is_bootstrap_admin:

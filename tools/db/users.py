@@ -1,16 +1,19 @@
 from datetime import datetime, timedelta, timezone
-from tools.crypto_utils import encrypt_value
+from tools.crypto_utils import decrypt_value, encrypt_value
 from werkzeug.security import generate_password_hash
 import pytz
 import uuid
 
 from . import dict_from_row, get_db, hash_value, now_str
 
+PROFILE_COLUMNS = "id, username, is_admin, is_over_18, created_at, dark_mode"
 
-def get_user_by_username(username):
+
+def get_user_by_username(username, *, profile_only=False):
     db = get_db()
     row = db.execute(
-        "SELECT * FROM users WHERE LOWER(username) = LOWER(?)",
+        f"SELECT {PROFILE_COLUMNS if profile_only else PROFILE_COLUMNS + ', password_hash'} "
+        "FROM users WHERE LOWER(username) = LOWER(?)",
         (username or "",)
     ).fetchone()
     return dict_from_row(row)
@@ -19,10 +22,37 @@ def get_user_by_username(username):
 def get_user_by_email(email):
     db = get_db()
     row = db.execute(
-        "SELECT * FROM users WHERE email_hash = ?",
+        f"SELECT {PROFILE_COLUMNS}, password_hash FROM users WHERE email_hash = ?",
         (hash_value(email),)
     ).fetchone()
     return dict_from_row(row)
+
+
+def get_user_profile(user_id):
+    row = get_db().execute(f"SELECT {PROFILE_COLUMNS} FROM users WHERE id = ?", (user_id,)).fetchone()
+    return dict_from_row(row)
+
+
+def get_password_hash(user_id):
+    row = get_db().execute("SELECT password_hash FROM users WHERE id = ?", (user_id,)).fetchone()
+    return row["password_hash"] if row else None
+
+
+def get_password_reset_recipient(email):
+    row = get_db().execute(
+        "SELECT id, email_encrypted FROM users WHERE email_hash = ?", (hash_value(email),)
+    ).fetchone()
+    if row:
+        address = decrypt_value(row["email_encrypted"])
+        if address:
+            return row["id"], address
+    return None
+
+
+def set_dark_mode(user_id, enabled):
+    db = get_db()
+    db.execute("UPDATE users SET dark_mode = ? WHERE id = ?", (enabled, user_id))
+    db.commit()
 
 
 def create_user(username, email, password, is_admin=False):
@@ -115,7 +145,7 @@ def user_exists(email):
 
 def get_all_users():
     db = get_db()
-    rows = db.execute("SELECT * FROM users ORDER BY created_at DESC").fetchall()
+    rows = db.execute(f"SELECT {PROFILE_COLUMNS} FROM users ORDER BY created_at DESC").fetchall()
     return [dict_from_row(row) for row in rows]
 
 
@@ -148,16 +178,22 @@ def _delete_user_associated_data(username):
     db.execute("DELETE FROM likes WHERE LOWER(username) = LOWER(?)", (normalized_username,))
 
 
-def delete_user(user_id):
+def delete_user(user_id, *, verified_password_hash=None):
     db = get_db()
-    user = db.execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()
-    if not user:
-        return False
-
-    _delete_user_associated_data(user["username"])
-    result = db.execute("DELETE FROM users WHERE id = ?", (user_id,))
-    db.commit()
-    return result.rowcount > 0
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        if verified_password_hash is None:
+            user = db.execute("SELECT username FROM users WHERE id = ?", (user_id,)).fetchone()
+        else:
+            user = db.execute(
+                "SELECT username FROM users WHERE id = ? AND password_hash = ?",
+                (user_id, verified_password_hash),
+            ).fetchone()
+        if not user:
+            return False
+        _delete_user_associated_data(user["username"])
+        db.execute("DELETE FROM users WHERE id = ?", (user_id,))
+    return True
 
 
 def delete_user_by_username(username):

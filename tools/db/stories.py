@@ -86,6 +86,28 @@ def get_story_pdf(card_file):
     return dict_from_row(row)
 
 
+def get_reading_position(user_id, card_file):
+    row = get_db().execute(
+        "SELECT line, text_offset FROM reading_progress WHERE user_id = ? AND card_file = ?",
+        (user_id, card_file),
+    ).fetchone()
+    return dict_from_row(row)
+
+
+def save_reading_position(user_id, slug, line, text_offset):
+    db = get_db()
+    result = db.execute(
+        "INSERT INTO reading_progress (user_id, card_file, line, text_offset) "
+        "SELECT users.id, stories.card_file, ?, ? "
+        "FROM stories JOIN cards ON cards.file = stories.card_file JOIN users ON users.id = ? "
+        "WHERE stories.slug = ? AND cards.visible = 1 AND TRIM(stories.published_content) <> '' "
+        "ON CONFLICT(user_id, card_file) DO UPDATE SET line = excluded.line, text_offset = excluded.text_offset",
+        (line, text_offset, user_id, slug),
+    )
+    db.commit()
+    return result.rowcount == 1
+
+
 def save_story_pdf(card_file, stored_filename, original_filename):
     db = get_db()
     previous = get_story_pdf(card_file)
